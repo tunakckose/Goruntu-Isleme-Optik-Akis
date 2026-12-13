@@ -1,0 +1,37 @@
+{
+  "mod": "guvenlik",
+  "kaynak": "Videolar\\guvenlik_test.mp4",
+  "durum": "tamamlandi",
+  "genislik": 1920,
+  "yukseklik": 1080,
+  "analiz_fps": 30.0,
+  "kare_sayisi": 151,
+  "esik_piksel_kare": 0.25,
+  "min_alan_piksel": 500,
+  "olcek": 0.5,
+  "kamera_telafi": true,
+  "bolge": null,
+  "olay_sayisi": 1,
+  "nesne_sayisi": 1,
+  "nesneler": [
+    {
+      "id": 1,
+      "dogum_s": 1.033,
+      "son_gorulme_s": 5.0,
+      "yas": 120,
+      "son_hiz_px_s": 0.0,
+      "yon": "DURUYOR",
+      "ortalama_hiz_px_s": 0.0
+    }
+  ],
+  "aciklama": [
+    "Eşik piksel/kare birimindedir; akış iç ölçekte hesaplanıp orijinal koordinata ölçeklenir.",
+    "Hızlar piksel/saniyedir; EMA ile yumuşatılmış merkez hızlarıdır.",
+    "BELIRDI: nesne en az 3 kare üst üste görüldüğünde yazılır.",
+    "KAYBOLDU: nesne kayıp toleransı (kare) aşınca yazılır; ID asla yeniden kullanılmaz.",
+    "ALARM: yerleşik nesne korunan bölgeye girdiğinde bir kez yazılır.",
+    "Isı haritası tüm karelerdeki akış büyüklüğünün ortalamasıdır.",
+    "Kamera telafisi açıkken global akışın medyanı tüm kareden çıkarılır; kamera kayması nesne gibi görünebilir.",
+    "Kamera sabit değilse tüm kare hareketi nesne olarak görünebilir."
+  ]
+}

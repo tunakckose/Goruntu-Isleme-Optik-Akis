@@ -1,0 +1,44 @@
+{
+  "video": "Videolar\\66374-517397767.mp4",
+  "durum": "tamamlandi",
+  "genislik": 1920,
+  "yukseklik": 1080,
+  "dosya_fps": 30.0,
+  "analiz_fps": 30.0,
+  "baslangic_kare": 60,
+  "ilk_olcum_s": 2.033333333333333,
+  "son_olcum_s": 5.0,
+  "kare_cifti": 90,
+  "roi": [
+    800,
+    400,
+    300,
+    200
+  ],
+  "esik_piksel_kare": 0.15,
+  "yontemler": {
+    "lk": {
+      "olculebilen_kare": 90,
+      "medyan_hiz_px_s": 132.97971725463867,
+      "ortalama_hesap_ms": 36.7786299999908
+    },
+    "farneback": {
+      "olculebilen_kare": 90,
+      "medyan_hiz_px_s": 59.387937784194946,
+      "ortalama_hesap_ms": 341.7615933333309
+    }
+  },
+  "aciklama": [
+    "Medyan hız = yerel vektör büyüklüklerinin medyanı x FPS.",
+    "Baskın hız = bileşen medyanlarından oluşan vektörün büyüklüğü x FPS.",
+    "dx sağa, dy aşağıya pozitiftir. Eşik yalnız yön etiketi ve hareket oranında kullanılır.",
+    "N: LK için ileri-geri doğrulanmış nokta sayısı; Farneback için sonlu ROI piksel sayısı.",
+    "LK her kare çiftinde yeni köşeler seçer; uzun süreli sporcu kimliği takibi yapmaz.",
+    "LK sürelerine köşe seçimi ve geri kontrol dahildir; Farneback tam kare yoğun akış hesaplar.",
+    "Sabit ROI arka plan içerebilir. Kamera, gölge, ışık, sıkıştırma ve doku ölçümü etkiler.",
+    "Düşük akış değeri daha doğru ölçüm veya daha iyi plank tekniği anlamına gelmez.",
+    "Gerçek dünya hızı ve klinik denge/teknik değerlendirmesi yapılmaz.",
+    "Sabit kare aralığı varsayılır. Ağır çekimde sonuç dosya zamanına göredir.",
+    "Çıktı videosu sessizdir. İlk kare referanstır; çıktı bir kare aralığı daha kısadır."
+  ]
+}
