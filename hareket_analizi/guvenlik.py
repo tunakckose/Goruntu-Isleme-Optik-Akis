@@ -151,7 +151,7 @@ def analiz(kaynak, hedef, bolge=None, esik=0.25, min_alan=500, max_kayip_kare=25
                                    int(round(w / olcek)), int(round(h / olcek))), W, H)
                 kutular.append(kutu)
 
-            takipci.adim(kutular, zaman, fps)
+            _, yeni_kapananlar = takipci.adim(kutular, zaman, fps)
             yerlesik = takipci.yerlesik_nesneler()
 
             for n in takipci.nesneler:
@@ -160,7 +160,8 @@ def analiz(kaynak, hedef, bolge=None, esik=0.25, min_alan=500, max_kayip_kare=25
                     olaylar.append(dict(
                         olay="BELIRDI", id=n.id, zaman_s=round(zaman, 3),
                         detay=f"{n.hiz_buyuklugu:.1f} px/s {n.yon}"))
-            for n in takipci.kapananlar:
+            # Kapanmış eski ID'leri her karede yeniden loglama.
+            for n in yeni_kapananlar:
                 if n.id in loglanan:
                     olaylar.append(dict(olay="KAYBOLDU", id=n.id,
                                         zaman_s=round(zaman, 3), detay=""))

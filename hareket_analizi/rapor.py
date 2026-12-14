@@ -8,10 +8,17 @@ import cv2
 import numpy as np
 
 
-def panel_ciz(kare, roi, noktalar, vektorler, olcum, baslik, zaman, esik):
-    panel = cv2.copyMakeBorder(kare, 116, 0, 0, 0, cv2.BORDER_CONSTANT)
+def panel_ciz(kare, roi, noktalar, vektorler, olcum, baslik, zaman, esik,
+              maske=None, takip_durumu=None):
+    goruntu = kare.copy()
+    if maske is not None:
+        renkli = goruntu.copy()
+        renkli[maske > 0] = (255, 200, 0)
+        goruntu = cv2.addWeighted(goruntu, .78, renkli, .22, 0)
+    panel = cv2.copyMakeBorder(goruntu, 116, 0, 0, 0, cv2.BORDER_CONSTANT)
     x, y, w, h = roi
-    cv2.rectangle(panel, (x, y+116), (x+w, y+h+116), (0, 220, 255), 2)
+    if takip_durumu != "TAKIP KAYIP":
+        cv2.rectangle(panel, (x, y+116), (x+w, y+h+116), (0, 220, 255), 2)
     # Farneback yoğun alanını sadece çizim sırasında seyrekleştir.
     adim = max(1, math.ceil(len(noktalar)/200))
     for p, v in zip(noktalar[::adim], vektorler[::adim]):
@@ -23,7 +30,7 @@ def panel_ciz(kare, roi, noktalar, vektorler, olcum, baslik, zaman, esik):
     hiz = olcum["medyan_hiz_px_s"]
     metin = f"Medyan akis: {hiz:.2f} px/s" if math.isfinite(hiz) else "Olcum yok"
     satirlar = [f"{baslik} | t={zaman:.2f} s", metin, olcum["yon"],
-                f"N={olcum['n']} | Q: durdur | Oklar: 5x"]
+                f"N={olcum['n']} | {takip_durumu or 'Sabit alan'} | Q: durdur | Oklar: 5x"]
     for i, s in enumerate(satirlar):
         cv2.putText(panel, s, (10, 23+i*26), cv2.FONT_HERSHEY_SIMPLEX,
                     0.50, (245, 245, 245), 1, cv2.LINE_AA)
@@ -40,7 +47,7 @@ def csv_yaz(satirlar, yol):
                              else v for k, v in r.items()})
 
 
-def grafik_kaydet(satirlar, hedef):
+def grafik_kaydet(satirlar, hedef, sporcu_takip=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -57,7 +64,8 @@ def grafik_kaydet(satirlar, hedef):
         ax.set(title=baslik, xlabel="Video zamanı (s)", ylabel=birim)
         ax.grid(alpha=0.2)
         ax.legend(fontsize=8)
-    fig.suptitle("Optik akış karşılaştırması — aynı sabit analiz alanı\n"
+    fig.suptitle(("Optik akış karşılaştırması — takip edilen sporcu maskesi\n" if sporcu_takip else
+                  "Optik akış karşılaştırması — aynı sabit analiz alanı\n") +
                  "Yöntemlerin örneklediği noktalar farklıdır; sonuçlar doğruluk puanı değildir.")
     fig.savefig(hedef, dpi=160)
     plt.close(fig)

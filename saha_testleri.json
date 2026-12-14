@@ -1,0 +1,11 @@
+{
+  "surum": 1,
+  "amac": "Mevcut sabit ROI spor modunun dört gerçek videoda uçtan uca teknik testi",
+  "sinir": "Süre, m/s, ivme, sporcu kimliği takibi veya test geçerliliği hesaplanmaz.",
+  "videolar": [
+    {"id":"sprint10", "ad":"10 metre sprint", "dosya":"10_sprint.mp4", "orijinal_ad":"10-sprint.mp4", "roi":[0,400,720,650], "beklenen_boyut":[720,1280], "not":"Kullanıcı ardışık koniler arasını 5 m olarak doğruladı. Çapraz çekim; son kısımda sporcu kadrajdan çıkıyor."},
+    {"id":"505", "ad":"505 dönüş kaydı", "dosya":"505_sag_sol.mp4", "orijinal_ad":"505.sağ ve sol destek.mp4", "roi":[0,400,720,650], "beklenen_boyut":[720,1280], "not":"Ardışık koniler 5 m. Dosyada bir dönüş var; sağ-sol karşılaştırması yapılmaz."},
+    {"id":"mekik", "ad":"Metre tabanlı mekik uyarlaması", "dosya":"5_10_5_mekik.mp4", "orijinal_ad":"5-10-5 mekik.mp4", "roi":[0,400,720,650], "beklenen_boyut":[720,1280], "not":"Komşu koniler 5 m; standart yard parkuru değil. İzlenen sıra standart 5-10-5 ile aynı değil."},
+    {"id":"spider", "ad":"Koni taşımalı Spider uyarlaması", "dosya":"tenis_spider.mp4", "orijinal_ad":"Tenis Spider Testi.mp4", "roi":[0,400,720,650], "beklenen_boyut":[720,1280], "not":"Hedef aralıkları yaklaşık 5 m; merkez-hedef kesin mesafeleri ve standart kort düzeni doğrulanmadı."}
+  ]
+}

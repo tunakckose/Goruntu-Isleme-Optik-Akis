@@ -18,12 +18,12 @@ def parser_olustur():
     p = argparse.ArgumentParser(
         description="Optik akış ile hareket tespiti (spor ve güvenlik modları). "
                     "Kaynak verilmezse videolar klasörü listelenir.")
-    p.add_argument("--mod", choices=("spor", "guvenlik"), default="spor",
+    p.add_argument("--mod", choices=("spor", "sporcu", "guvenlik"), default="spor",
                    help="uygulama modu (varsayılan: spor)")
     p.add_argument("--kaynak", "--video", type=kaynak_degeri, metavar="KAYNAK",
                    help="video dosyası veya kamera indeksi (ör. 0)")
     p.add_argument("--roi", type=int, nargs=4, metavar=("X", "Y", "W", "H"),
-                   help="spor modu analiz alanı (orijinal koordinatlarda X Y W H)")
+                   help="spor: sabit alan; sporcu: ilk karede sıkı sporcu kutusu (X Y W H)")
     p.add_argument("--baslangic", type=float, default=0)
     p.add_argument("--bitis", type=float)
     p.add_argument("--esik", type=float, default=None,
@@ -60,6 +60,7 @@ def main():
             from . import spor
             spor.analiz(kaynak, args.cikti, args.roi, args.baslangic,
                         args.bitis, args.penceresiz,
-                        args.esik if args.esik is not None else 0.15, args.fps)
+                        args.esik if args.esik is not None else 0.15, args.fps,
+                        sporcu_takip=args.mod == "sporcu", telafi=not args.telafisiz)
     except (ValueError, cv2.error, OSError) as hata:
         raise SystemExit(f"Analiz tamamlanamadı: {hata}") from hata
