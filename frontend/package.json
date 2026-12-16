@@ -1,0 +1,12 @@
+{
+  "name": "tempo-saha",
+  "private": true,
+  "scripts": { "build": "node build.mjs", "test": "node kontrol.mjs" },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "lucide-react": "0.468.0",
+    "@fontsource-variable/manrope": "5.2.5"
+  },
+  "devDependencies": { "esbuild": "0.21.5", "playwright-core": "1.56.1" }
+}

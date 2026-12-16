@@ -43,6 +43,57 @@ def gorunum(kare, maske):
     return cv2.normalize(hist, None, 1, 0, cv2.NORM_L1)
 
 
+def govde_tonu(kare, kutu):
+    """İlk seçimde belirgin ve doygun bir giysi rengi ara."""
+    x, y, w, h = kutu
+    bolge = kare[y+h//4:y+h//2, x+w//4:x+3*w//4]
+    if not bolge.size:
+        return None
+    ton, s, v = cv2.split(cv2.cvtColor(bolge, cv2.COLOR_BGR2HSV))
+    renkler = ton[(s > 155) & (v > 65)]
+    if not renkler.size:
+        return None
+    tepe = int(np.bincount(renkler).argmax())
+    fark = np.abs(renkler.astype(int)-tepe)
+    return tepe if (np.minimum(fark, 180-fark) <= 8).sum() > ton.size*.45 else None
+
+
+def renk_maskesi(parca, ton):
+    t, s, v = cv2.split(cv2.cvtColor(parca, cv2.COLOR_BGR2HSV))
+    fark = cv2.absdiff(t, int(ton))
+    return (((fark <= 9) | (fark >= 171)) & (s > 155) & (v > 55)).astype(np.uint8)
+
+
+def govde_kutusu(kare, kutu, ton):
+    """Yakın renk bileşeniyle biriken merkez ve ölçek sapmasını sınırla."""
+    H, W = kare.shape[:2]
+    x, y, w, h = kutu
+    cx, cy = x+w/2, y+h*.36
+    x0, y0 = max(0, int(cx-h*.48)), max(0, int(cy-h*.4))
+    parca = kare[y0:min(H, int(cy+h*.4)), x0:min(W, int(cx+h*.48))]
+    if not parca.size:
+        return None
+    uygun = renk_maskesi(parca, ton)
+    boy = max(3, int(h*.04) | 1)
+    _, _, stats, merkezler = cv2.connectedComponentsWithStats(
+        cv2.morphologyEx(uygun, cv2.MORPH_OPEN, np.ones((boy, boy), np.uint8)))
+    uzaklik = np.linalg.norm(merkezler[1:] - [cx-x0, cy-y0], axis=1)
+    for i in np.argsort(uzaklik)+1:
+        sol, ust, a, b, alan = stats[i]
+        mx, my = merkezler[i] + [x0, y0]
+        if not .015*h*h < alan < .18*h*h or not .3 < a/b < 2.1:
+            continue
+        if uzaklik[i-1] > h*.23 or a > .52*h or b > .55*h:
+            continue
+        nh = int(np.clip(min(3.95*np.sqrt(alan), 3.6*b), .94*h, 1.04*h))
+        nw = int(np.clip(w, .46*nh, .64*nh))
+        nx = round(.4*cx+.6*mx-nw/2)
+        ny = round(.4*cy+.6*my-.36*nh)
+        sol, ust = max(0, nx), max(0, ny)
+        return sol, ust, min(W, nx+nw)-sol, min(H, ny+nh)-ust
+    return None
+
+
 class SporcuTakibi:
     def __init__(self, kare, kutu):
         if not hasattr(cv2, 'TrackerCSRT_create'):
@@ -56,6 +107,7 @@ class SporcuTakibi:
         if np.count_nonzero(self.maske) < 30:
             raise ValueError('Sporcu maskesi oluşturulamadı; sporcuyu daha sıkı seçin.')
         self.referans = gorunum(kare, self.maske)
+        self.ton = govde_tonu(kare, self.kutu)
         self.kare_no = 0
         self.onceki_gri = cv2.cvtColor(kare, cv2.COLOR_BGR2GRAY)
         self.ham_kutu = tuple(kutu)
@@ -111,13 +163,25 @@ class SporcuTakibi:
                 x, y = min(x, nx), min(y, ny)
                 w, h = sag-x, alt-y
                 yeni_olcek_kutusu = (float(x), float(y), float(w), float(h))
+        destek = None
+        if ok and self.ton is not None:
+            destek = govde_kutusu(kare, (x, y, w, h), self.ton)
+        if destek:
+            x, y, w, h = yeni_olcek_kutusu = destek
         if not ok or w < 8 or h < 8 or x < 0 or y < 0 or x+w > W or y+h > H:
             self.kayip = True
             return False
         maske = onplan(kare, (x, y, w, h))
         self.skor = 1-float(cv2.compareHist(self.referans, gorunum(kare, maske),
                                            cv2.HISTCMP_BHATTACHARYYA))
-        if np.count_nonzero(maske) < 30 or self.skor < .40:
+        alan = cv2.countNonZero(maske)
+        esik = .40
+        if destek and self.skor < esik:
+            # Doygunluk aydınlatmayla değişse de giysi tonu korunabilir.
+            renk = renk_maskesi(kare[y:y+h, x:x+w], self.ton)
+            if cv2.countNonZero(renk & maske[y:y+h, x:x+w]) >= .25*alan:
+                esik = .20
+        if alan < 30 or self.skor < esik:
             self.kayip = True
             return False
         self.kutu, self.maske = (x, y, w, h), maske

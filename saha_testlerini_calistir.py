@@ -6,7 +6,8 @@ python saha_testlerini_calistir.py --girdi-klasoru Videolar --dogrula-son sonucl
 
 Video dosyaları manifestteki kısa adla veya orijinal gönderim adıyla bulunabilir.
 Çıktı klasörü her çalıştırmada yenidir; mevcut sonuçlar ezilmez.
-Bu araç spor modu entegrasyon testidir; otomatik sprint süresi çıkarmaz.
+Varsayılan mod optik akış entegrasyon testidir. Yeni sprint kayıtları için
+--kamera 0 --mesafe 10 veya --sprint-video DOSYA --mesafe 10 kullanın.
 """
 import argparse
 import csv
@@ -91,9 +92,15 @@ def dogrula(girdi,bilgi,hedef):
     if abs(vb['fps']-bilgi['fps'])>0.05:raise ValueError('Çıktı FPS değeri değişti.')
     import cv2
     import numpy as np
-    grafik_verisi = np.frombuffer(dosyalar['grafik'].read_bytes(), dtype=np.uint8)
-    if cv2.imdecode(grafik_verisi, cv2.IMREAD_COLOR) is None:
-        raise ValueError('Grafik okunamadı.')
+
+    grafik_verisi = np.frombuffer(
+        dosyalar["grafik"].read_bytes(),
+        dtype=np.uint8,
+    )
+    grafik = cv2.imdecode(grafik_verisi, cv2.IMREAD_COLOR)
+
+    if grafik is None:
+        raise ValueError("Grafik okunamadı.")
     return dict(kare_cifti=beklenen,yontemler=oranlar,
                 dosyalar={k:str(p.resolve()) for k,p in dosyalar.items()})
 
@@ -103,6 +110,26 @@ def main():
     p.add_argument('--girdi-klasoru',type=Path,default=KOK/'Videolar')
     p.add_argument('--manifest',type=Path,default=KOK/'saha_testleri.json')
     p.add_argument('--sec',nargs='+',choices=['sprint10','505','mekik','spider'])
+    sure = p.add_mutually_exclusive_group()
+    sure.add_argument('--kamera', type=int, help='Kamera numarası. Testi --sec ile seçin. Varsayılan sprint')
+    sure.add_argument('--spider-video', type=Path, help='Yeni koni taşımalı Spider videosu')
+    sure.add_argument('--mekik-video', type=Path, help='Yeni mekik videosu')
+    p.add_argument('--rota', choices=['otomatik','5-10-5','uyarlama'], help='Mekik parkuru')
+    sure.add_argument('--505-video', dest='video505', type=Path, help='Yeni 505 videosu')
+    sure.add_argument('--sprint-video', type=Path, help='Yeni sprint videosu')
+    p.add_argument('--saniye', type=float, help='Önizlemesiz kayıt süresi')
+    p.add_argument('--mesafe', type=float, help='Toplam mesafe (m). 505 için gidiş ve dönüş toplamı')
+    p.add_argument('--aci', choices=['otomatik', 'yan', 'yaklasan'], help='Kamera açısı')
+    kalibrasyon = p.add_mutually_exclusive_group()
+    kalibrasyon.add_argument('--koniler', type=int, nargs='+', help='Koni tabanlarının X Y çiftleri')
+    kalibrasyon.add_argument('--elle', action='store_true', help='Koni tabanlarını tıklayın')
+    takip = p.add_mutually_exclusive_group()
+    takip.add_argument('--bas-kare', type=int, help='Spider çıkış karesini elle belirtin')
+    takip.add_argument('--kutu', type=int, nargs=4, metavar=('X','Y','EN','BOY'))
+    takip.add_argument('--kareler', type=int, nargs='+', help='Başlangıç, ara olaylar ve bitiş kareleri')
+    sure.add_argument('--sure-505', action='store_true', help='Yalnızca 505 geçiş ve dönüş sürelerini hesapla')
+    sure.add_argument('--sure-mekik', action='store_true', help='Mekik kaydının dört bölümünü sürele')
+    sure.add_argument('--sure-spider', action='store_true', help='Spider kaydında beş koni taşımasını sürele')
     p.add_argument('--cikti',type=Path,default=KOK/'sonuclar'/'saha_testleri')
     p.add_argument('--dogrula-son',type=Path,help='Bu çalışma klasörünün mevcut çıktılarını kontrol et')
     a=p.parse_args()
@@ -111,7 +138,80 @@ def main():
     from hareket_analizi.cekirdek import roi_dogrula
     # Paralel çalışmada aşırı OpenCV iş parçacığını önler; sayısal yöntemi değiştirmez.
     cv2.setNumThreads(2)
+    if a.kamera is not None or a.sprint_video or a.video505 or a.mekik_video or a.spider_video:
+        from hareket_analizi.kayit import kaydet
+        if a.spider_video or (a.kamera is not None and a.sec == ['spider']):
+            from hareket_analizi.yeni_spider import analiz as video_analizi
+            ad, sayi = 'spider', 0
+            if a.koniler or a.elle or a.aci or a.kutu:
+                p.error('Spider için --bas-kare veya --kareler ile düzeltme yapın.')
+        elif a.mekik_video or (a.kamera is not None and a.sec == ['mekik']):
+            from hareket_analizi.yeni_mekik import analiz as video_analizi
+            ad, sayi = 'mekik', 6
+            a.rota = a.rota or 'otomatik'
+        elif a.video505 is not None or (a.kamera is not None and a.sec == ['505']):
+            from hareket_analizi.yeni_505 import analiz as video_analizi
+            ad, sayi = '505', 4
+            if a.mesafe is None:
+                a.mesafe = 10
+        else:
+            from hareket_analizi.yeni_sprint import analiz as video_analizi
+            ad, sayi = 'sprint10', 6
+        if a.dogrula_son or (a.sec and a.sec != [ad]):
+            p.error('Yeni video için yalnızca ilgili testi seçin.')
+        if a.koniler and len(a.koniler) != sayi:
+            p.error(f'{ad} için {sayi//2} koninin X Y koordinatlarını girin.')
+        if a.rota and ad != 'mekik':
+            p.error('--rota yalnızca mekik için kullanılabilir.')
+        if a.bas_kare is not None and (ad != 'spider' or a.bas_kare < 0):
+            p.error('--bas-kare yalnızca Spider için sıfır veya pozitif olmalı.')
+        izinli = {'spider':(11,), 'mekik':(4,5)}.get(ad, (3,))
+        if a.kareler and len(a.kareler) not in izinli:
+            p.error('Spider için 11, mekik için 4 veya 5, diğer testler için 3 kare gerekli.')
+        if ((a.mesafe is None and ad not in ('mekik','spider')) or
+                (a.mesafe is not None and (not math.isfinite(a.mesafe) or a.mesafe <= 0))):
+            p.error('--mesafe ile ölçülen toplam mesafeyi metre olarak belirtin.')
+        if a.saniye is not None and (a.kamera is None or not math.isfinite(a.saniye) or a.saniye <= 0):
+            p.error('--saniye pozitif olmalı ve --kamera ile kullanılmalı.')
+        hedef = a.cikti/datetime.now().strftime('%Y%m%d_%H%M%S_%f')/('sprint' if ad == 'sprint10' else ad)
+        hedef.mkdir(parents=True)
+        print(f"Çalışma klasörü: {hedef}", flush=True)
+        try:
+            if a.kamera is not None:
+                video = hedef/'kayit.mp4'
+                zaman = kaydet(video, a.kamera, a.saniye)
+            else:
+                video = (a.spider_video or a.mekik_video or a.video505 or a.sprint_video).resolve()
+                yan = video.with_suffix('.zaman.json')
+                zaman = json_oku(yan) if yan.exists() else None
+            a.aci = a.aci or 'otomatik'
+            print(json.dumps(video_analizi(video, hedef, a, zaman), ensure_ascii=False, indent=2))
+        except (OSError, ValueError, cv2.error) as hata:
+            p.error(str(hata))
+        return
+    if a.saniye is not None or a.mesafe is not None or a.koniler or a.elle or a.kutu or a.kareler or a.aci or a.rota or a.bas_kare is not None:
+        p.error('Bu ayarlar için kamera veya yeni video gerekli.')
     manifest=json_oku(a.manifest)
+    if a.sure_505 or a.sure_mekik or a.sure_spider:
+        if a.sure_505:
+            from hareket_analizi.ceviklik505 import analiz_505 as sure_analizi
+            ad = '505'
+        elif a.sure_mekik:
+            from hareket_analizi.mekik import analiz_mekik as sure_analizi
+            ad = 'mekik'
+        else:
+            from hareket_analizi.spider import analiz_spider as sure_analizi
+            ad = 'spider'
+        if a.dogrula_son or (a.sec and a.sec != [ad]):
+            p.error(f'--sure-{ad} yalnızca {ad} kaydı için ayrı çalışır.')
+        video = next((v for v in manifest['videolar'] if v['id'] == ad), None)
+        if video is None:
+            p.error(f'Manifest içinde {ad} bulunamadı.')
+        hedef = a.cikti/datetime.now().strftime('%Y%m%d_%H%M%S_%f')/ad
+        sonuc = sure_analizi(dosya_bul(a.girdi_klasoru, video), hedef)
+        print(json.dumps(sonuc, ensure_ascii=False, indent=2))
+        print(f"Çıktılar: {hedef}")
+        return
     videolar=[v for v in manifest['videolar'] if not a.sec or v['id'] in a.sec]
     hedef=a.dogrula_son or a.cikti/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     hedef.mkdir(parents=True,exist_ok=True)

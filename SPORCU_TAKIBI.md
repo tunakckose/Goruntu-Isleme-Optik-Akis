@@ -130,3 +130,116 @@ nicel takip doğruluğu ölçülmedi. Diğer saha videolarında ayrıca test ger
 Dokuz otomatik test; yerel akışın koordinat ve birimlerini, küçültülmüş
 kamera dönüşümünü, geometrik büyümeyi, hareket sınırını, maske elemesini,
 dokusuz arka planı ve takip kaybını kontrol eder.
+
+## Dört videoda takip sürekliliği
+
+İlk seçimde gövdenin belirgin bir rengi varsa takipçi yakın çevredeki
+benzer renkli bölgelerle kutu merkezini ve boyutunu düzeltir. GrabCut
+ön planının en az dörtte biri bu renkteyse görünüm eşiği 0,40'tan
+0,20'ye iner. CSRT başarısızsa renk tek başına takibi sürdüremez.
+Benzer renkli nesneler, örtüşme ve ışık değişimleri hata kaynağıdır.
+
+```powershell
+.\.venv\Scripts\python.exe sporcu_saha_testi.py
+.\.venv\Scripts\python.exe sporcu_saha_testi.py --sec 505 mekik
+```
+
+Araç 720×1280 orijinal kayıtları ve dosyadaki sabit başlangıç kutularını
+kullanır. Her çalışmada sonuclar/sporcu_gelistirme altında yeni bir dizine
+kare kutularını ve üç gövde kontrolünü JSON, 12 örnek kareyi JPG olarak
+yazar. Kayıp karelerde kutu null olur. İlk kare seçim içindir.
+
+| Video | Önce takip edilen çift | Sonra | Toplam çift |
+|---|---:|---:|---:|
+| Sprint | 118 | 122 | 159 |
+| 505 | 178 | 236 | 236 |
+| Mekik | 132 | 388 | 388 |
+| Spider | 79 | 479 | 479 |
+
+Karşılaştırmada iki OpenCV iş parçacığı ve 42 rastgelelik tohumu kullanıldı.
+Sprintte sıfır tabanlı 123. karede takip kesildi. Sporcu kadrajdan çıktığı
+için kalan 37 çiftin tamamı takip hatası sayılamaz. Her videodan elle seçilen
+üç gövde noktasının toplam 4'ü önceki, 12'si yeni kutuların içinde kaldı.
+Bu kayıtlar geliştirmede de kullanıldı. Kontroller her karede kimliği,
+uzuvların kapsanmasını veya hız doğruluğunu sınamaz. Araç yalnız takip
+bileşenini çağırır. Tam akış analizi için calistir.py --mod sporcu kullanılır.
+
+## Sprintte temaslar arası hız tahmini
+
+Proje kökünde Python 3.12 ortamıyla çalıştırın.
+
+```powershell
+.\.venv\Scripts\python.exe sprint_hizi.py
+```
+
+Bağımsız araç sprint_kalibrasyon.json içindeki SHA-256 ile videoyu doğrular.
+Koni tabanları ilk karede 0, 5, 10 m sırasındaki [x, y] noktalarıdır.
+Temaslar [sıfır tabanlı kare, x, y] biçiminde elle seçilmiş ayakkabı
+tabanı noktalarıdır. Her karede üst 450 pikseldeki arka planla ilk kare
+arasında benzerlik dönüşümü tahmin edilir. Temas ilk kareye geri taşınır.
+Enine çizgilerin görüntüde paralel ve varsayılan olarak yatay olduğu
+varsayılır. y - enine_egim * x koordinatından üç koniyle tek boyutlu
+projektif dönüşüm kurulur. Dosya FPS'sinin sabit ve gerçek zamanlı olduğu
+varsayılır. Yavaş çekim veya farklı kayıt için bu ayarlar kullanılamaz.
+
+sonuclar/sporcu_gelistirme altındaki her yeni dizinde kontrol.jpg kırmızı
+temasları ve yeşil konileri gösterir. temaslar.csv ve ozet.json içindeki
+aralik_hizi_m_s önceki temasla konum farkının mutlak değerinin geçen
+süreye bölümüdür. Eksik konumlar üzerinden hız üretilmez. Son iki sütun
+enine eğimin −0,1 ve +0,1 değiştirilmesiyle yapılan duyarlılık denemesidir.
+Bu değerler istatistiksel güven aralığı değildir. Üç doğrusal referans
+zemin homografisi için yetersizdir. Adım uzunluğu, ayak seçimi ve perspektif
+tahmini etkiler. Bu yöntem gövdenin anlık hızını ölçmez.
+
+### Deneysel otomatik temas seçimi
+
+```powershell
+.\.venv\Scripts\python.exe sprint_hizi.py --otomatik
+```
+
+Bu seçenek kalibrasyondaki sporcu_kutusu ile CSRT takibini başlatır.
+Elle yazılan temaslar listesini okumaz. Takip kutusunun altında açık zemine
+karşı koyu ayakkabı adaylarını arar ve koni tabanlarına yakın adayları eler.
+Kısa süre sabit kalan tabanın orta karesini seçer. İlk yere değme anını
+belirlemez. Takip kaybında arama durur. Kamera düzeltmesi konum hesabında
+uygulanır. Temas araması küçük kamera kayması ve yanal hareket varsayar.
+Benzer renkli nesneler veya eksik adımlar aralıkları değiştirebilir.
+
+İki modda da hiz.png her temas aralığını ayrı bir yatay çizgiyle gösterir.
+Kontrol görüntüsündeki kırmızı halkaları inceleyin. 30 FPS sprint kaydında
+otomatik kareler 47, 58, 68, 78, 86, 95, 105 ve 115 oldu. İlk ve son seçim
+elle işaretlemeden birer kare farklıydı. Aynı kayıt geliştirmede kullanıldı.
+
+### Hız karşılaştırması
+
+`.\.venv\Scripts\python.exe sprint_dogrula.py` iki analizi çalıştırır.
+Otomatik sonuç klasörüne `karsilastirma.csv` ve `dogrulama.json` yazar.
+Temasları ±2 kare içinde eşleştirir. Hız farkı için her iki dizide
+ardışık ve konumu hesaplanmış iki eşleşme gerekir. Aynı videoyu ve
+kalibrasyonu kullanan yöntemlerin ortak hataları bu farkta görünmez.
+
+Bağımsız ölçüm varsa komuta `--referans ILK_KARE SON_KARE METRE SANIYE`
+ekleyin. Kareler sıfırdan sayılır. Mesafe ve süre aynı iki otomatik
+taban teması arasında bağımsız olarak ölçülmüş olmalıdır. Araç bu aralıktaki
+ortalama hızı karşılaştırır. İlk ve son temasın tam 10 metreyi kapsadığı
+varsayılamaz. Gövdenin fotoselden geçiş süreleri farklı olaylara karşılık
+gelir. Referans verilmezse `bagimsiz_referans` alanı null kalır.
+
+### 10 metre parkur süresi
+
+`sprint_dogrula.py` aynı çalıştırmada `parkur.csv`, `gecisler.jpg` ve
+`dogrulama.json` içindeki parkur bölümünü üretir. Görselde yeşil çerçeve
+seçilen kareyi, sarı çizgi koni tabanından geçen varsayılan hizayı gösterir.
+
+Bu kayda özel otomatik seçim, ilk ve son temasların konilere 25 cm içinde
+olmasını gerektirir. İlk karedeki `arka_ayak` tabanı kamera düzeltmesinden
+sonra 1,5 pikselden fazla yükselince süre başlar. Son ayakkabı, bitişteki
+sabit temas noktasına 4 piksel içinde yaklaşınca süre biter. İki tarafta
+ikişer kareyle geçiş kontrol edilir. Eşikler ve arama bölgeleri bu videoya
+özeldir. Gövdenin çizgi geçişi veya ilk vücut hareketi ölçülmez.
+
+Seçimi değiştirmek için komuta `--kareler 48 114` gibi sıfır tabanlı
+kare numaraları ekleyin. Aynı olaylarla ve parkurla ölçülen bağımsız süre
+varsa `--kronometre SANIYE` kullanın. Ondalık ayırıcı noktadır.
+Süre kare farkının FPS'ye bölümüdür. Ortalama hız koniler arasındaki
+varsayılan toplam mesafenin bu süreye bölünmesiyle hesaplanır.

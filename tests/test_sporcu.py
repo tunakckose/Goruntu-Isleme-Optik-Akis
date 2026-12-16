@@ -8,8 +8,33 @@ import cv2
 import numpy as np
 
 from hareket_analizi.sporcu import (
-    SporcuTakibi, arkaplan_maskesi, kamera_donusumu, sporcu_vektorleri)
+    SporcuTakibi, arkaplan_maskesi, kamera_donusumu, sporcu_vektorleri,
+    govde_tonu, govde_kutusu, renk_maskesi)
 from hareket_analizi.spor import analiz
+
+
+class GovdeTesti(unittest.TestCase):
+    def test_soluk_ve_karisik_renkte_destek_yok(self):
+        kare = np.full((100, 80, 3), 160, np.uint8)
+        self.assertIsNone(govde_tonu(kare, (0, 0, 80, 100)))
+        kare[:, 25:35] = (255, 0, 0)
+        self.assertIsNone(govde_tonu(kare, (0, 0, 80, 100)))
+
+    def test_kirmizi_ton_cemberi(self):
+        hsv = np.array([[[179, 200, 200], [1, 220, 200], [90, 230, 200]]], np.uint8)
+        kare = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+        np.testing.assert_array_equal(renk_maskesi(kare, 0), [[1, 1, 0]])
+
+    def test_kenar_ve_uzak_renk(self):
+        kare = np.zeros((160, 180, 3), np.uint8)
+        kutu = (0, 20, 50, 100)
+        kare[40:72, 2:30] = (0, 255, 255)
+        ton = govde_tonu(kare, kutu)
+        self.assertIsNotNone(ton)
+        x, y, w, h = govde_kutusu(kare, kutu, ton)
+        self.assertEqual(x, 0)
+        self.assertTrue(30 <= w <= 50 and 0 <= y < y+h <= 160)
+        self.assertIsNone(govde_kutusu(kare, (110, 20, 50, 100), ton))
 
 
 class SporcuTesti(unittest.TestCase):
