@@ -1,0 +1,25 @@
+.venv/
+.venv-test/
+__pycache__/
+*.py[cod]
+# Kişisel test videoları ve üretilen çıktılar yerelde tutulur.
+Videolar/
+sonuclar/
+*.bundle
+Videolar/10_sprint.mp4
+Videolar/505_sag_sol.mp4
+Videolar/5_10_5_mekik.mp4
+Videolar/tenis_spider.mp4
+sonuclar/saha_testleri/
+sonuclar/api/
+frontend/node_modules/
+frontend/.kontrol/
+Videolar/10-sprint.mp4
+Videolar/505.sağ ve sol destek.mp4
+Videolar/5-10-5 mekik.mp4
+Videolar/Tenis Spider Testi.mp4
+saha_testleri_entegrasyon.patch
+
+sonuclar/sporcu_gelistirme/
+sporcu_takibi_guncelleme.patch
+sporcu_olcek_hiz_guncelleme.patch
