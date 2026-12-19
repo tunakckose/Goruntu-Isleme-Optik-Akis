@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readFile, writeFile, rename} from 'node:fs/promises'
 
 const options = {bundle:true, write:false, minify:true, target:'es2020'}
 const js = await build({...options, entryPoints:['app.jsx'],define:{'process.env.NODE_ENV':'"production"'}})
@@ -14,4 +14,6 @@ const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8">
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><image id="tempo-logo" href="${logo}" width="1334" height="1179"/></defs></svg>
 <div id="root"></div><script>${js.outputFiles[0].text.replaceAll('</script','<\\/script')}</script>
 <!-- ${fontLicense} --></body></html>`
-await writeFile('../api_deneme.html',html)
+const temp='../api_deneme.html.'+process.pid+'.tmp'
+await writeFile(temp,html)
+await rename(temp,'../api_deneme.html')

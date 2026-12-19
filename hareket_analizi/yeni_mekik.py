@@ -3,11 +3,14 @@ import math
 from statistics import median
 
 import cv2
+from .ilerleme import bildir
 import numpy as np
 
 from .mekik import diziler
+from .isik import aydinlat, renk_kazanci
 from .rapor import csv_yaz, ozet_yaz
 from .yeni_sprint import aci_sec, elle_sec, hizala, koniler, oku, takip
+from .aci import parkur_konumu
 
 
 def ayakkabilar(f, noktalar):
@@ -37,7 +40,7 @@ def bolge_konumu(x, hizalar):
     return (x-a)/(b-a) if x <= b else 1+(x-b)/(c-b)
 
 
-def olaylar(iz, hizalar, fps, rota, ayaklar=None):
+def olaylar(iz, hizalar, fps, rota, ayaklar=None, perspektif=False):
     ilk_n = max(3, round(.17*fps))
     if len(iz) < ilk_n or None in iz[:ilk_n]:
         raise ValueError("Çıkış öncesinde sporcu sabit ve görünür olmalı.")
@@ -67,9 +70,14 @@ def olaylar(iz, hizalar, fps, rota, ayaklar=None):
         raise ValueError("Çıkış hareketi bulunamadı.")
     # Gürültüyü azalt, kayıp karelerde konum uydurma.
     temiz = konum.copy()
+    mesafeler = [parkur_konumu(p,hizalar) if p is not None else None for p in iz] if perspektif else konum.copy()
+    ilk_konum = parkur_konumu(bas,hizalar) if perspektif else s
     for i in range(1,len(iz)-1):
         if None not in konum[i-1:i+2]:
             temiz[i] = median(konum[i-1:i+2])
+            mesafeler[i] = parkur_konumu(median(iz[i-1:i+2]),hizalar) if perspektif else temiz[i]
+    # Yön değişimi için fiziksel ilerlemeyi, koni temasında ise gözlenen
+    # yerel piksel aralığını kullan. Uzak konide piksel hatası büyütülmesin.
     yon = None
     tepe = None
     donusler = []
@@ -83,7 +91,7 @@ def olaylar(iz, hizalar, fps, rota, ayaklar=None):
             continue
         kayip = 0
         if yon is None:
-            if abs(p-s) < .35:
+            if abs(mesafeler[i]-ilk_konum) < .35:
                 continue
             yon = 1 if p > s else -1
             tepe = i
@@ -91,7 +99,7 @@ def olaylar(iz, hizalar, fps, rota, ayaklar=None):
                        else [merkez, 1, merkez, 2-merkez, merkez])
         if yon*(p-temiz[tepe]) > 0:
             tepe = i
-        if yon*(temiz[tepe]-p) < .36:
+        if yon*(mesafeler[tepe]-mesafeler[i]) < .36:
             continue
         hedef = rota_no[len(donusler)+1]
         if abs(temiz[tepe]-hedef) > .28:
@@ -164,8 +172,10 @@ def analiz(video, hedef, args, zaman=None):
         maske = np.zeros_like(gri)
         maske[:round(.3*h)] = 255
 
+        args.matrisler = {}
+
         def duzelt(f):
-            return hizala(f,gri,maske)
+            return hizala(f, gri, maske, args.matrisler, round(cap.get(cv2.CAP_PROP_POS_FRAMES))-1)
 
         if args.elle:
             noktalar = elle_sec(ilk)
@@ -176,7 +186,7 @@ def analiz(video, hedef, args, zaman=None):
         if not all(0<=x<w and 0<=y<h for x,y in noktalar):
             raise ValueError("Koniler görüntü içinde olmalı.")
         aci = aci_sec(noktalar,args.aci)
-        dik = aci == "yaklasan"
+        dik = aci != "yan"
         noktalar.sort(key=lambda p:p[int(dik)])
         hizalar = [p[int(dik)] for p in noktalar]
         if min(np.diff(hizalar)) < 15:
@@ -187,28 +197,42 @@ def analiz(video, hedef, args, zaman=None):
             kareler = args.kareler
             yontem = "elle seçilen kareler"
         else:
-            if dik:
-                if args.kutu:
-                    raise ValueError("--kutu yandan çekim için kullanılabilir.")
+            kazanc = renk_kazanci(ilk)
+            if dik and aci != "uzaklasan" and not args.kutu and ayakkabilar(aydinlat(ilk,kazanc),noktalar):
                 cap.set(cv2.CAP_PROP_POS_FRAMES,0)
                 for i in range(n):
+                    bildir("Kareler işleniyor", i+1, n)
                     ok,f = cap.read()
                     if not ok:
                         raise ValueError(f"{i}. kare eksik.")
-                    ayaklar.append(ayakkabilar(duzelt(f),noktalar))
+                    ayaklar.append(ayakkabilar(aydinlat(duzelt(f),kazanc),noktalar))
                 iz = [a[0][1] if a else None for a in ayaklar]
                 yontem = "ayakkabı hizası"
             else:
-                kutular,_ = takip(cap,n,ilk,duzelt,args.kutu)
-                iz = [b[0]+b[2]/2 if b else None for b in kutular]
-                yontem = "kutu merkezi"
-            csv_yaz([dict(kare=i,zaman_s=zaman[i],konum_px=p) for i,p in enumerate(iz)],hedef/"takip.csv")
-            kareler, rota_no = olaylar(iz,hizalar,fps,args.rota,ayaklar)
+                kutular,_ = takip(cap,n,ilk,duzelt,args.kutu,dikey=dik)
+                iz = [None if not b else b[1]+b[3] if dik else b[0]+b[2]/2 for b in kutular]
+                yontem = "kutu alt kenarı" if dik else "kutu merkezi"
+            csv_yaz([dict(kare=i,zaman_s=zaman[i],konum_px=p,
+                          koni_konumu=parkur_konumu(p,hizalar) if p is not None else None)
+                     for i,p in enumerate(iz)],hedef/"takip.csv")
+            try:
+                kareler, rota_no = olaylar(iz,hizalar,fps,args.rota,ayaklar,perspektif=dik)
+            except ValueError as hata:
+                if args.aci in ("uzaklasan","yaklasan"):
+                    raise ValueError(f"{hata} İlk koşu yönünü kontrol edin veya Otomatik algıla seçin.") from hata
+                raise
+            uzak = rota_no[1] < rota_no[0]
+            if dik and args.aci in ("yaklasan","uzaklasan") and uzak != (args.aci=="uzaklasan"):
+                raise ValueError("İlk koşu yönü seçiminizle uyuşmuyor. Otomatik algıla seçeneğini deneyin.")
+            if dik and uzak and aci != "capraz":
+                aci = "uzaklasan"
+        args.iz = [a[0][:2] if a else None for a in ayaklar] if ayaklar else kutular
         sonuc = hesapla(kareler,zaman,args.mesafe)
         if args.rota not in ("otomatik",sonuc["rota"]):
             raise ValueError("Kare sayısı rota ile uyumsuz.")
-        sonuc.update(video=str(video), koniler=noktalar, aci=aci, yontem=yontem, zaman_kaynagi=kaynak)
+        sonuc.update(video=getattr(args,"video_adi",str(video)), koniler=noktalar, aci=aci, aci_secimi=args.aci, yontem=yontem, zaman_kaynagi=kaynak)
         if not args.kareler:
+            sonuc["yon"] = "yan" if not dik else "uzaklasan" if uzak else "yaklasan"
             sonuc["koni_sirasi"] = [i+1 for i in rota_no]
         resimler = []
         for j,k in enumerate(kareler):

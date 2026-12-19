@@ -13,7 +13,7 @@ from .rapor import csv_yaz, grafik_kaydet, ozet_yaz, panel_ciz
 
 def analiz(video_yolu, hedef, roi=None, baslangic=0.0, bitis=None,
            penceresiz=False, esik=0.15, fps_duzelt=None,
-           sporcu_takip=False, telafi=True):
+           sporcu_takip=False, telafi=True, govde=False):
     if isinstance(video_yolu, int):
         raise ValueError("Spor modu şu anda yalnızca kayıtlı video kabul eder; "
                          "canlı kamera güvenlik modunda kullanılır.")
@@ -53,7 +53,7 @@ def analiz(video_yolu, hedef, roi=None, baslangic=0.0, bitis=None,
                                  kamera_donusumu, sporcu_vektorleri, yerel_akis)
             if roi[2]*roi[3] > onceki_kare.shape[0]*onceki_kare.shape[1]*.5:
                 raise ValueError("Sporcu modunda parkuru değil, yalnız sporcuyu sıkıca seçin.")
-            takipci = SporcuTakibi(onceki_kare, roi)
+            takipci = SporcuTakibi(onceki_kare, roi, govde=govde)
         hedef.mkdir(parents=True, exist_ok=True)
         temel = hedef / f"{video_yolu.stem}_{'sporcu_akis' if sporcu_takip else 'optik_akis'}"
         video_cikti = Path(f"{temel}_karsilastirma.mp4")
@@ -202,6 +202,10 @@ def analiz(video_yolu, hedef, roi=None, baslangic=0.0, bitis=None,
             "Kalibre edilmiş zemin ve geçiş çizgileri gerçek dünya ölçümleri için ayrı gereklidir.",
             "N<5, takip kaybı veya kamera tahmininde yetersizlik sıfır hız değil eksik ölçümdür.",
             "Çıktı sessizdir; sabit FPS ve dosya zamanı kullanılır."]
+        if govde:
+            ozet["takip"]["bolge"] = "gövde"
+            ozet["aciklama"][2:4] = [
+                "Yalnızca seçilen gövde bölgesi izlenir. Kutu konumu ve ölçeği CSRT'den alınır."]
     ozet_yolu = Path(f"{temel}_ozet.json")
     ozet_yaz(ozet, ozet_yolu)
     for p in (video_cikti, csv_yolu, grafik_yolu, ozet_yolu):

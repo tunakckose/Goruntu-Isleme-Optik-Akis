@@ -40,6 +40,35 @@ Bilinen ilk kare kutusuyla penceresiz tekrar:
 
 Bu kutu yalnız 720x1280 boyutundaki mevcut sprint videosu içindir.
 
+### Konisiz pist kaydında gövde takibi
+
+Uzaklaşırken kol ve bacak hareketleri tam vücut kutusunu gereğinden
+fazla genişletiyorsa `--govde` ile ilk karede gövdeyi seçin. Aşağıdaki
+koordinatlar yalnızca bu 1280 × 720 kayda aittir.
+
+```powershell
+.\.venv\Scripts\python.exe calistir.py --mod sporcu --govde --kaynak "Videolar/kameradan uzaklaşan 10m sprint.mp4" --roi 622 223 166 154 --penceresiz --cikti sonuclar/uzaklasan_govde
+```
+
+CSRT seçilen bölgeyi özgün çözünürlükte izler. Kutu ölçeğini doğrudan
+CSRT belirlediği için LK ölçek desteğini gösteren `olcek_gecerli` alanı
+0 kalır. Görünüm kontrolü ve kamera telafisi devam eder. Sonuçlar gövde
+bölgesindeki piksel hareketini gösterir. Bu modda geçiş süresi ölçülmez.
+
+### Bağımsız süreyle karşılaştırma
+
+Saha analizinin `ozet.json` dosyasını aynı koşunun aynı başlangıç ve
+bitiş olayları arasında alınan kronometre süresiyle karşılaştırın.
+Örnekteki 2,30 saniye temsili bir değerdir.
+
+```powershell
+.\.venv\Scripts\python.exe saha_dogrula.py "sonuclar/analiz/ozet.json" --kronometre 2,30
+```
+
+`fark_s` ölçümden referans çıkarılarak hesaplanır. Yüzde farkın paydası
+referans süresidir. Araç raporu değiştirmez. Optik akış özetinde parkur
+süresi bulunmadığı için bu dosya karşılaştırmada kullanılamaz.
+
 ## Kamera telafisi ve eksik ölçüm
 
 Sporcunun çevresindeki alan dışlanarak arka plan köşelerinden ileri–geri

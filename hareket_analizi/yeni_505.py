@@ -2,18 +2,21 @@
 import math
 
 import cv2
+from .ilerleme import bildir
 import numpy as np
 
 from .ceviklik505 import sureler, temaslar, zaman_ozeti
 from .rapor import csv_yaz, ozet_yaz
 from .yeni_sprint import elle_sec, hizala, oku, takip
+from .destek import tahmin
+from .aci import parkur_acisi
 
 
-def koniler_505(f):
+def koniler_505(f, esnek=False):
     h, w = f.shape[:2]
     ton, s, v = cv2.split(cv2.cvtColor(f, cv2.COLOR_BGR2HSV))
-    renkler = [((ton < 10) | (ton > 170)) & (s > 110) & (v > 130),
-               (ton >= 18) & (ton <= 45) & (s > 60) & (v > 140)]
+    renkler = [((ton < 10) | (ton > 170)) & (s > (85 if esnek else 110)) & (v > (90 if esnek else 130)),
+               (ton >= 18) & (ton <= 45) & (s > 60) & (v > (100 if esnek else 140))]
     noktalar = []
     for renk in renkler:
         aday = []
@@ -25,7 +28,9 @@ def koniler_505(f):
                 aday.append((alan, (x+en//2, y+boy)))
         aday.sort(reverse=True)
         if not aday or (len(aday)>1 and aday[0][0] < 1.6*aday[1][0]):
-            raise ValueError("Geçiş ve dönüş konileri belirsiz. --elle kullanın.")
+            if not aday and not esnek:
+                return koniler_505(f, True)
+            raise ValueError("Kırmızı geçiş ve sarı dönüş konisini görüntüden işaretleyin.")
         noktalar.append(aday[0][1])
     return noktalar
 
@@ -54,9 +59,10 @@ def taban(f, kapi, donus, arka):
     return max(aday, key=lambda p: p[1], default=None)
 
 
-def yan_kareler(iz, kapi, donus):
-    fark = donus[0]-kapi[0]
-    konum = [None if b is None else (b[0]+b[2]/2-kapi[0])/fark for b in iz]
+def yan_kareler(iz, kapi, donus, uzak=False):
+    bas, son = kapi[int(uzak)], donus[int(uzak)]
+    merkez = [None if b is None else b[1]+b[3] if uzak else b[0]+b[2]/2 for b in iz]
+    konum = [None if p is None else (p-bas)/(son-bas) for p in merkez]
     gecisler = []
     for i in range(2, len(iz)-1):
         pencere = konum[i-2:i+2]
@@ -101,8 +107,10 @@ def analiz(video, hedef, args, zaman=None):
         maske = np.zeros_like(gri)
         maske[:int(.35*h)] = 255
 
+        args.matrisler = {}
+
         def duzelt(f):
-            return hizala(f, gri, maske)
+            return hizala(f, gri, maske, args.matrisler, round(cap.get(cv2.CAP_PROP_POS_FRAMES))-1)
 
         if args.elle:
             kapi, donus = elle_sec(ilk, 2)
@@ -113,13 +121,16 @@ def analiz(video, hedef, args, zaman=None):
         if not all(0 <= x < w and 0 <= y < h for x,y in (kapi, donus)):
             raise ValueError("Koniler görüntü içinde olmalı.")
         dx, dy = abs(kapi[0]-donus[0]), donus[1]-kapi[1]
-        aci = args.aci
-        if aci == "otomatik":
-            aci = "yaklasan" if abs(dy) > .25*dx else "yan"
-        if (aci == "yan" and dx < .12*w) or (aci == "yaklasan" and dy < max(30, .08*h)):
-            raise ValueError("Koni sırası veya kamera açısı uygun değil. --elle ve --aci kullanın.")
-        if aci == "yaklasan" and args.kutu:
-            raise ValueError("--kutu yalnızca yandan çekimde kullanılır.")
+        aci = parkur_acisi([kapi, donus], args.aci)
+        uzak = aci != "yan" and dy < 0
+        if (aci == "yan" and dx < .12*w) or (aci != "yan" and abs(dy) < max(30, .08*h)):
+            raise ValueError("Geçiş ve dönüş konileri birbirine çok yakın. Koni tabanlarını kontrol edin.")
+        if args.aci in ("yaklasan","uzaklasan") and uzak != (args.aci == "uzaklasan"):
+            raise ValueError("Dönüş konisi seçilen yönle uyuşmuyor. Geçiş için kırmızı, dönüş için sarı koni kullanın ve Otomatik algıla seçin.")
+        if uzak and aci != "capraz":
+            aci = "uzaklasan"
+        if aci != "yan" and not uzak and args.kutu:
+            raise ValueError("Yaklaşan 505 koşusunda gelişmiş ayarlardaki sporcu kutusunu boş bırakın.")
         hedef.mkdir(parents=True, exist_ok=True)
         iz, ayaklar = [None]*n, [None]*n
         if args.kareler:
@@ -127,16 +138,17 @@ def analiz(video, hedef, args, zaman=None):
                 raise ValueError("Çıkış karesi video dışında.")
             sonuc = zaman_ozeti(args.kareler, fps, zaman, args.mesafe)
             yontem = "elle seçilen kareler"
-        elif aci == "yan":
-            iz, _ = takip(cap, n, ilk, duzelt, args.kutu)
+        elif aci == "yan" or uzak:
+            iz, _ = takip(cap, n, ilk, duzelt, args.kutu, dikey=uzak)
             csv_yaz([dict(kare=i, kutu=b) for i,b in enumerate(iz)], hedef/"takip.csv")
-            sonuc = zaman_ozeti(yan_kareler(iz, kapi, donus), fps, zaman, args.mesafe)
-            yontem = "takip kutusu merkezi"
+            sonuc = zaman_ozeti(yan_kareler(iz, kapi, donus, uzak), fps, zaman, args.mesafe)
+            yontem = "kutu alt kenarı" if uzak else "takip kutusu merkezi"
         else:
             cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
             arka = (ilk.max(axis=2) < 125).astype("uint8")
             arka = cv2.dilate(arka, np.ones((5, 5), np.uint8))
             for i in range(n):
+                bildir("Kareler işleniyor", i+1, n)
                 ok, kare = cap.read()
                 if not ok:
                     raise ValueError(f"{i}. kare eksik.")
@@ -147,13 +159,18 @@ def analiz(video, hedef, args, zaman=None):
             csv_yaz(dizi, hedef/"temaslar.csv")
             sonuc = sureler(dizi, fps, kapi[1], donus[1], zaman, args.mesafe)
             yontem = "taban temasları arasında doğrusal geçiş tahmini"
-        sonuc.update(video=str(video), aci=aci, kapi=kapi, donus=donus, yontem=yontem,
-                     zaman_kaynagi=kaynak, destek_ayagi=None)
+        args.iz = iz if any(iz) else ayaklar
+        secim = getattr(args, "destek", "otomatik")
+        taraf = tahmin(cap, sonuc, fps) if secim == "otomatik" else secim
+        sonuc.update(video=getattr(args,"video_adi",str(video)), aci=aci, kapi=kapi, donus=donus, yontem=yontem,
+                     aci_secimi=args.aci, yon="yan" if aci=="yan" else "uzaklasan" if uzak else "yaklasan",
+                     zaman_kaynagi=kaynak, destek_ayagi=taraf,
+                     ayak_kaynagi="Poz tahmini" if secim=="otomatik" else "Elle seçildi")
         resimler = []
         for anahtar, (x,y) in zip(("giris_kare","donus_orta_kare","cikis_kare"), (kapi,donus,kapi)):
             i = round(sonuc[anahtar])
             f = duzelt(oku(cap, i))
-            a, b = ((0,y),(w-1,y)) if aci == "yaklasan" else ((x,0),(x,h-1))
+            a, b = ((0,y),(w-1,y)) if aci != "yan" else ((x,0),(x,h-1))
             cv2.line(f, a, b, (0,190,255), 2)
             if ayaklar[i]:
                 cv2.circle(f, tuple(map(round, ayaklar[i])), 10, (0,255,0), 2)
@@ -164,6 +181,6 @@ def analiz(video, hedef, args, zaman=None):
     finally:
         cap.release()
     (hedef/"gecisler.jpg").write_bytes(cv2.imencode(".jpg", cv2.hconcat(resimler))[1].tobytes())
-    csv_yaz([sonuc], hedef/"parkur.csv")
+    csv_yaz([{k:v for k,v in sonuc.items() if k!="video"}], hedef/"parkur.csv")
     ozet_yaz(sonuc, hedef/"ozet.json")
     return sonuc

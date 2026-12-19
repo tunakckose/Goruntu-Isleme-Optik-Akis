@@ -1,7 +1,7 @@
 {
   "name": "tempo-saha",
   "private": true,
-  "scripts": { "build": "node build.mjs", "test": "node kontrol.mjs" },
+  "scripts": { "build": "node build.mjs", "test": "node test.mjs" },
   "dependencies": {
     "react": "18.3.1",
     "react-dom": "18.3.1",

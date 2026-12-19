@@ -13,6 +13,25 @@ from hareket_analizi.yeni_sprint import (aci_sec, analiz, gecisler, koniler,
 
 
 class YeniSprint(unittest.TestCase):
+    def test_yuksek_cozunurluk_yan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            yol = Path(tmp)/"yan.avi"
+            writer = cv2.VideoWriter(str(yol), cv2.VideoWriter_fourcc(*"MJPG"), 120, (2048,1152))
+            for i in range(32):
+                f = np.full((1152,2048,3), 185, np.uint8)
+                for x in (320,1024,1728):
+                    cv2.fillConvexPoly(f,np.int32([[x,890],[x-24,960],[x+24,960]]),(0,0,255))
+                x = 1856-64*i
+                cv2.rectangle(f,(x-50,480),(x+50,860),(150,20,20),-1)
+                writer.write(f)
+            writer.release()
+            args = SimpleNamespace(koniler=None, elle=False, kutu=None, kareler=None, mesafe=10, aci="otomatik")
+            r = analiz(yol,Path(tmp),args,[i/120 for i in range(32)])
+            self.assertEqual(r["aci"],"yan")
+            self.assertEqual(len(args.iz),32)
+            self.assertAlmostEqual(r["sure_s"],22/120,delta=1/120)
+            self.assertAlmostEqual(r["koniler"][0][0]/r["koordinat_olcegi"],1728,delta=3)
+
     def test_yaklasan_kosu_ve_kayip_bitis(self):
         koni = [(40, 300), (115, 165), (150, 100)]
         self.assertEqual(aci_sec(koni, "otomatik"), "yaklasan")

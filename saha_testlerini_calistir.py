@@ -118,8 +118,9 @@ def main():
     sure.add_argument('--505-video', dest='video505', type=Path, help='Yeni 505 videosu')
     sure.add_argument('--sprint-video', type=Path, help='Yeni sprint videosu')
     p.add_argument('--saniye', type=float, help='Önizlemesiz kayıt süresi')
+    p.add_argument('--zaman-onay', action='store_true', help='Kontrol edilen zaman dosyasındaki süre farkını kabul et')
     p.add_argument('--mesafe', type=float, help='Toplam mesafe (m). 505 için gidiş ve dönüş toplamı')
-    p.add_argument('--aci', choices=['otomatik', 'yan', 'yaklasan'], help='Kamera açısı')
+    p.add_argument('--aci', choices=['otomatik', 'yan', 'yaklasan', 'capraz', 'uzaklasan'], help='Kamera açısı')
     kalibrasyon = p.add_mutually_exclusive_group()
     kalibrasyon.add_argument('--koniler', type=int, nargs='+', help='Koni tabanlarının X Y çiftleri')
     kalibrasyon.add_argument('--elle', action='store_true', help='Koni tabanlarını tıklayın')
@@ -140,6 +141,7 @@ def main():
     cv2.setNumThreads(2)
     if a.kamera is not None or a.sprint_video or a.video505 or a.mekik_video or a.spider_video:
         from hareket_analizi.kayit import kaydet
+        from hareket_analizi.video_girdi import calistir
         if a.spider_video or (a.kamera is not None and a.sec == ['spider']):
             from hareket_analizi.yeni_spider import analiz as video_analizi
             ad, sayi = 'spider', 0
@@ -185,7 +187,7 @@ def main():
                 yan = video.with_suffix('.zaman.json')
                 zaman = json_oku(yan) if yan.exists() else None
             a.aci = a.aci or 'otomatik'
-            print(json.dumps(video_analizi(video, hedef, a, zaman), ensure_ascii=False, indent=2))
+            print(json.dumps(calistir(video_analizi, video, hedef, a, zaman), ensure_ascii=False, indent=2))
         except (OSError, ValueError, cv2.error) as hata:
             p.error(str(hata))
         return

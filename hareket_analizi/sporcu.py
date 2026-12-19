@@ -95,11 +95,12 @@ def govde_kutusu(kare, kutu, ton):
 
 
 class SporcuTakibi:
-    def __init__(self, kare, kutu):
+    def __init__(self, kare, kutu, *, govde=False):
         if not hasattr(cv2, 'TrackerCSRT_create'):
             raise ValueError('Sporcu takibi için opencv-contrib-python gerekli. '
                              'SPORCU_TAKIBI.md kurulum adımlarını uygulayın.')
-        self.oran = min(1., 640/kare.shape[0])
+        self.govde = govde
+        self.oran = 1. if govde else min(1., 640/kare.shape[0])
         self.kutu = tuple(kutu)
         self.olcek_kutusu = tuple(float(v) for v in kutu)
         self.kayip = False
@@ -116,9 +117,15 @@ class SporcuTakibi:
         self.skor = 1.
 
     def kucult(self, kare):
+        if self.oran == 1.:
+            return kare
         return cv2.resize(kare, None, fx=self.oran, fy=self.oran)
 
     def yenile(self, kare):
+        if self.govde:
+            self.takipci = cv2.TrackerCSRT_create()
+            self.takipci.init(kare, tuple(self.kutu))
+            return
         ayar = cv2.TrackerCSRT_Params()
         ayar.template_size = 128
         ayar.number_of_scales = 17
@@ -132,6 +139,9 @@ class SporcuTakibi:
             return False
         ok, kutu = self.takipci.update(self.kucult(kare))
         ham = tuple(int(round(v/self.oran)) for v in kutu)
+        if self.govde:
+            # Kol ve bacak hareketleri gövde kutusunu genişletmemeli.
+            return self.govde_adimi(kare, ok, ham)
         gri = cv2.cvtColor(kare, cv2.COLOR_BGR2GRAY)
         geometrik = olcekli_kutu(self.onceki_gri, gri, self.maske, self.olcek_kutusu)
         self.geometri_gecerli = geometrik is not None
@@ -194,6 +204,23 @@ class SporcuTakibi:
             oran = w/max(ham[2], 1)
             if oran > 1.15 or oran < .85:
                 self.yenile(kare)
+        return True
+
+
+    def govde_adimi(self, kare, ok, kutu):
+        x, y, w, h = kutu
+        H, W = kare.shape[:2]
+        if not ok or min(w, h) < 8 or min(x, y) < 0 or x+w > W or y+h > H:
+            self.kayip = True
+            return False
+        maske = onplan(kare, kutu)
+        self.skor = 1-float(cv2.compareHist(self.referans, gorunum(kare, maske),
+                                            cv2.HISTCMP_BHATTACHARYYA))
+        if cv2.countNonZero(maske) < 30 or self.skor < .40:
+            self.kayip = True
+            return False
+        self.kutu, self.maske = kutu, maske
+        self.kare_no += 1
         return True
 
 

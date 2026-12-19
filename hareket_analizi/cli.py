@@ -37,12 +37,16 @@ def parser_olustur():
     p.add_argument("--fps", type=float,
                    help="Dosya FPS değerini bilinen sabit FPS ile düzelt")
     p.add_argument("--penceresiz", action="store_true")
+    p.add_argument("--govde", action="store_true",
+                   help="Sporcu modunda yalnızca seçilen gövde bölgesini CSRT ile izle")
     p.add_argument("--cikti", type=Path, default=KOK / "sonuclar" / "optik_akis")
     return p
 
 
 def main():
     args = parser_olustur().parse_args()
+    if args.govde and args.mod != "sporcu":
+        raise SystemExit("--govde yalnızca --mod sporcu ile kullanılabilir.")
     kaynak = args.kaynak
     if kaynak is None:
         from .cekirdek import video_sec
@@ -61,6 +65,7 @@ def main():
             spor.analiz(kaynak, args.cikti, args.roi, args.baslangic,
                         args.bitis, args.penceresiz,
                         args.esik if args.esik is not None else 0.15, args.fps,
-                        sporcu_takip=args.mod == "sporcu", telafi=not args.telafisiz)
+                        sporcu_takip=args.mod == "sporcu", telafi=not args.telafisiz,
+                        govde=args.govde)
     except (ValueError, cv2.error, OSError) as hata:
         raise SystemExit(f"Analiz tamamlanamadı: {hata}") from hata

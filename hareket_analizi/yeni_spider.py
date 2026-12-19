@@ -3,10 +3,12 @@ import math
 from statistics import median
 
 import cv2
+from .ilerleme import bildir
 import numpy as np
 
 from .rapor import csv_yaz, ozet_yaz
 from .spider import nesneler
+from .isik import aydinlat, renk_kazanci
 from .yeni_sprint import oku
 
 
@@ -45,18 +47,47 @@ def sabit_iz(iz, koni, pencere):
     return son, renk, nokta
 
 
-def tasimalar(iz, fps):
-    if not iz or len(iz[0]) != 5 or len(iz[-1]) != 5:
-        raise ValueError("İlk ve son karede beş ayrı sarı/kırmızı koni gerekli. --kareler kullanılabilir.")
+def sabit_adaylar(kareler, fps):
     pencere = max(3, round(.17*fps))
+    if len(kareler) < pencere:
+        return []
+    return [p for p in kareler[0] if sum(
+        any(q[0]==p[0] and math.dist(p[1:3],q[1:3]) <= max(4,.15*p[3]) for q in kare)
+        for kare in kareler[:pencere]) >= math.ceil(.8*pencere)]
+
+
+def hedefler(kare, kazanc):
+    return nesneler(aydinlat(kare, kazanc), tam=True)
+
+
+def ilk_hedefler(cap, fps):
+    """Geçici renk lekelerini ilk karelerdeki sabit hedeflerden ayır."""
+    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    seri = []
+    for i in range(max(3, round(.17*fps))):
+        ok, f = cap.read()
+        if not ok:
+            break
+        if not i:
+            kazanc = renk_kazanci(f)
+        seri.append(hedefler(f, kazanc))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    return sabit_adaylar(seri, fps)
+
+
+def tasimalar(iz, fps):
+    pencere = max(3, round(.17*fps))
+    ters = iz[::-1]
+    ilk, son_koniler = sabit_adaylar(iz,fps), sabit_adaylar(ters,fps)
+    if len(ilk) != 5 or len(son_koniler) != 5:
+        raise ValueError("Başta ve sonda beş ayrı sabit sarı/kırmızı koni gerekli. --kareler kullanılabilir.")
     # Merkeze toplanan koniler ilk dizilimden daha dar bir alanda olmalı.
     def aciklik(kare):
         return max(math.dist(a[1:3], b[1:3]) for a in kare for b in kare)
-    if aciklik(iz[-1]) >= .75*aciklik(iz[0]):
+    if aciklik(son_koniler) >= .75*aciklik(ilk):
         raise ValueError("Son karede konilerin merkeze toplandığı doğrulanamadı.")
-    alis = sorted(sabit_iz(iz, p, pencere) for p in iz[0])
-    ters = iz[::-1]
-    birakma = sorted(sabit_iz(ters, p, pencere) for p in ters[0])[::-1]
+    alis = sorted(sabit_iz(iz, p, pencere) for p in ilk)
+    birakma = sorted(sabit_iz(ters, p, pencere) for p in son_koniler)[::-1]
     sonuc = []
     onceki = -1
     for (a, renk, p), (b, diger, q) in zip(alis, birakma):
@@ -71,22 +102,26 @@ def tasimalar(iz, fps):
 def cikis(cap, iz, ilk_alis, fps):
     """Zemine yakın görüntü noktalarındaki kalıcı hareketi ara."""
     ilk = cv2.cvtColor(oku(cap,0), cv2.COLOR_BGR2GRAY)
-    koniler = iz[0]
+    koniler = sabit_adaylar(iz,fps)
     boy = median(k[3] for k in koniler)
     ys = [k[2] for k in koniler]
     maske = np.zeros_like(ilk)
-    maske[max(0, int(min(ys)-.1*boy)):int(max(ys)+.7*boy)] = 255
+    # Uzak koninin hizasında el veya diz hareketini çıkış sayma.
+    # Merkezdeki ayaklar için tipik taban yüksekliğini esas al.
+    ust = max(min(ys)-.1*boy, median(ys)-.65*boy)
+    maske[max(0, int(ust)):int(max(ys)+.7*boy)] = 255
     noktalar = cv2.goodFeaturesToTrack(ilk, 500, .01, max(3, boy*.06), mask=maske)
     if noktalar is None:
         raise ValueError("Çıkış hareketi seçilemedi. --bas-kare kullanın.")
     pencere = max(2, round(.1*fps))
+    boyut = max(17, min(21, round(boy/3) | 1))
     seri = 0
     for i in range(1, ilk_alis):
         ok, f = cap.read()
         if not ok:
             raise ValueError("Çıkış karesi okunamadı.")
         gri = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
-        yeni, durum, hata = cv2.calcOpticalFlowPyrLK(ilk, gri, noktalar, None)
+        yeni, durum, hata = cv2.calcOpticalFlowPyrLK(ilk, gri, noktalar, None, winSize=(boyut,boyut))
         fark = (yeni-noktalar).reshape(-1,2)
         iyi = (durum.ravel()==1) & (hata.ravel()<25)
         if iyi.sum() < 4:
@@ -122,7 +157,7 @@ def hesapla(bas, olaylar, zaman, mesafe=None):
     return sonuc
 
 
-def kontrol(cap, olaylar, bas):
+def kontrol(cap, olaylar, bas, hedef_adi="Alis"):
     def resim(i, ad, p=None):
         f = oku(cap,i)
         if p:
@@ -134,7 +169,7 @@ def kontrol(cap, olaylar, bas):
         return f
     satirlar = [cv2.hconcat([resim(bas,"Start"),resim(olaylar[-1][1],"Bitis")])]
     for no,(al,son,_,p,q) in enumerate(olaylar,1):
-        satirlar.append(cv2.hconcat([resim(al,f"{no} Alis",p),resim(son,f"{no} Merkez",q)]))
+        satirlar.append(cv2.hconcat([resim(al,f"{no} {hedef_adi}",p),resim(son,f"{no} Merkez",q)]))
     return cv2.vconcat(satirlar)
 
 
@@ -155,6 +190,20 @@ def analiz(video, hedef, args, zaman=None):
                 raise ValueError("Kare zamanları geçersiz.")
             fps = (n-1)/(zaman[-1]-zaman[0])
             kaynak = "kare zamanları"
+        mod = getattr(args,"spider_mod","koni")
+        if mod == "otomatik":
+            mod = "koni" if len(ilk_hedefler(cap, fps))==5 else "yon"
+            cap.set(cv2.CAP_PROP_POS_FRAMES,0)
+        if mod == "yon":
+            from . import spider_yon
+            hedef.mkdir(parents=True,exist_ok=True)
+            if args.mesafe is not None:
+                raise ValueError("Yön koşusunda toplam mesafe yerine beş tek yön mesafesini girin.")
+            return spider_yon.analiz(cap,n,fps,zaman,hedef,args)
+        if getattr(args, "ters", False) or getattr(args, "mesafeler", None):
+            raise ValueError("Hedef sırası ve tek yön mesafeleri için Yön koşusu seçin.")
+        if len(args.kareler or []) not in (0,11):
+            raise ValueError("Koni taşıma için 11 olay karesi gerekli.")
         if args.kareler:
             bas = args.kareler[0]
             olaylar = [(a,b,None,None,None) for a,b in zip(args.kareler[1::2],args.kareler[2::2])]
@@ -162,17 +211,21 @@ def analiz(video, hedef, args, zaman=None):
         else:
             iz = []
             for i in range(n):
+                bildir("Kareler işleniyor", i+1, n)
                 ok, f = cap.read()
                 if not ok:
                     raise ValueError(f"{i}. kare okunamadı.")
-                iz.append(nesneler(f, tam=True))
+                if not i:
+                    kazanc = renk_kazanci(f)
+                iz.append(hedefler(f, kazanc))
+            args.nesneler = [[(x,y) for _,x,y,_ in kare] for kare in iz]
             olaylar = tasimalar(iz,fps)
             bas = args.bas_kare
             if bas is None:
                 bas = cikis(cap,iz,olaylar[0][0],fps)
             yontem = "otomatik koni takibi"
         sonuc = hesapla(bas,olaylar,zaman,args.mesafe)
-        sonuc.update(video=str(video), zaman_kaynagi=kaynak, yontem=yontem,
+        sonuc.update(video=getattr(args,"video_adi",str(video)), zaman_kaynagi=kaynak, yontem=yontem,
                      cikis_kaynagi="elle" if args.kareler or args.bas_kare is not None else "optik akış")
         tablo = kontrol(cap,olaylar,bas)
     finally:

@@ -14,6 +14,16 @@ from hareket_analizi.spor import analiz
 
 
 class GovdeTesti(unittest.TestCase):
+    def test_govde_secimi_ve_kayip(self):
+        kare = np.full((160, 200, 3), 200, np.uint8)
+        kare[40:110, 60:130] = np.random.default_rng(42).integers(
+            0, 140, (70, 70, 3), dtype=np.uint8)
+        takip = SporcuTakibi(kare, (60, 40, 70, 70), govde=True)
+        self.assertTrue(takip.adim(kare))
+        self.assertAlmostEqual(takip.kutu[0], 60, delta=5)
+        self.assertFalse(takip.govde_adimi(kare, True, (-1, 40, 70, 70)))
+        self.assertFalse(takip.adim(kare))
+
     def test_soluk_ve_karisik_renkte_destek_yok(self):
         kare = np.full((100, 80, 3), 160, np.uint8)
         self.assertIsNone(govde_tonu(kare, (0, 0, 80, 100)))

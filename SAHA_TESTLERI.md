@@ -1,5 +1,55 @@
 # Gerçek saha videolarıyla entegrasyon testi
 
+## Sprint için pist çizgileriyle kalibrasyon
+
+Sabit kamerayla, sabit FPS ve gerçek hızda çekilmiş düz bir kulvar kullanın.
+İki enine çizgi arasındaki mesafeyi sahada doğrulayın. Kulvar numaraları ve
+boyuna çizgiler tek başına mesafeyi belirlemez. Kamera kayıyor veya yakınlaştırma
+değişiyorsa bu yöntem uygun değildir.
+
+1. Sprint videosunu yükleyip **Pist çizgileriyle kalibre et** seçeneğini açın.
+2. Çıkış çizgisinin iki kulvar kenarıyla kesiştiği noktalara tıklayın.
+   Bitişte aynı sırayı izleyin. Örneğin önce sol ve sağ çıkış, sonra sol
+   ve sağ bitiş. Yeşil çizgi düzlemsel perspektif dönüşümüyle bulunan
+   yarı mesafedir. Gerekirse **Son noktayı sil** ile düzeltin.
+3. Dosyanın FPS değerini girin. **Geçişleri otomatik bul** seçeneğini
+   açın veya elle seçim için kaydırıcı ve tek kare düğmeleriyle her
+   geçişi bulun, sırayla **Çıkış**, **Orta** ve **Bitiş** düğmelerine basın.
+   Önceki bir geçişi yeniden seçerseniz sonraki seçimler temizlenir.
+4. Mesafeyi metre olarak girin, koşulları onaylayıp analizi başlatın.
+   Aynı geçiş ölçütünü her üç karede de kullanın. Zemindeki çizgiyi
+   gövde hizasıyla karşılaştırmak perspektif hatası yaratabilir.
+   Tarayıcıdaki kare arama yaklaşık olduğundan rapordaki yeşil çizgileri
+   ve sıfır tabanlı kare numaralarını kontrol edin.
+
+`POST /api/analiz/sprint` için video ve mesafeye ek olarak `pist`
+(dört X Y çifti), `pist_fps`, `pist_onay=true` ve `kareler` (üç artan
+kare numarası) gönderilir. Otomatik seçimde `kareler` alanını çıkartıp
+`pist_otomatik=true` gönderin. Özetin `pist_cizgileri` alanında çıkış, orta
+ve bitiş çizgileri yer alır. FPS kontrolü dosya üstverisiyle uyumu sınar.
+Ağır çekimi veya her değişken kare hızlı kaydı otomatik saptayamaz.
+
+### Otomatik pist geçişleri
+
+Bu seçenek çizgiyi koşarak geçen tek bir sporcu içindir. Kaydı sporcu
+çıkış çizgisinden önceyken başlatın ve bitişi geçtikten sonra durdurun.
+Çizgi üzerinde hareketsiz başlayan sporcu için kareleri elle seçin.
+Takip kutusunun alt orta noktası, dört köşeden hesaplanan perspektif
+dönüşümüyle kulvar koordinatlarına çevrilir. Her çizgi için önce iki
+kare geride, ardından iki kare çizgide veya ileride olmalıdır. Geçiş
+karesi ileri taraftaki ilk karedir. Eksik, tekrarlı veya sırası bozuk
+geçişlerde ölçüm reddedilir.
+
+Kontrol görüntüsünde mavi kutuyu ve kırmızı noktayı inceleyin. Gölge ve
+ayak hareketleri kutuyu kaydırabilir. Bu nokta yaklaşık bir zemin
+konumudur. Fotosel veya ilk ayak temasıyla aynı olayı ölçmeyebilir.
+`takip.csv` içinde `parkur_orani` çıkışta 0, ortada 0,5 ve bitişte 1 olur.
+
+Kamera kontrolü kulvar dışındaki noktaları ilk kareyle sekiz farklı
+kare arasında karşılaştırır. Belirgin hareket ölçülürse analiz durur.
+Yeterli arka plan noktası bulunamazsa `kamera_kontrolu=false` döner
+ve sonuç ekranında uyarı gösterilir. Kısa sarsıntılar gözden kaçabilir.
+
 ## Yerel FastAPI sunucusu
 
 Proje kökünde PowerShell ile başlatın.
@@ -30,20 +80,39 @@ curl.exe -F "video=@Videolar/10-sprint.mp4" -F "mesafe=10" http://127.0.0.1:8000
 ```
 
 Test adları `sprint`, `505`, `mekik` ve `spider` olarak tanımlıdır.
+Sprint, 505 ve Mekik için `aci` alanı `otomatik`, `yan`, `capraz`,
+`yaklasan` veya `uzaklasan` olabilir. Tenis Spider kendi parkurunu izler.
+Sonuçtaki `aci_secimi` gönderilen tercihi, `aci` kullanılan açıyı,
+`yon` belirlenebilen ilk koşu yönünü ve `yontem` ölçüm yöntemini gösterir.
+Uyumsuz bir seçimde açı kendiliğinden değiştirilmez. İlgili uyarıyı
+kontrol edip uygun açıyla yeniden deneyin.
+
 İstek biçimi `multipart/form-data` olmalıdır. `video` zorunludur.
 `mesafe` toplam metre değeridir ve Sprint için gereklidir. İsteğe bağlı
 `zaman` alanı aynı videonun kare zamanlarını içeren JSON dosyasıdır.
-Zaman dosyası yoksa sabit FPS varsayılır. `aci`, `rota`, `koniler`,
+WebM dosyalarında karelere erişim için geçici kayıpsız bir kopya oluşturulur.
+Zaman dosyası yoksa WebM'de kullanılabilir kare zamanları, aksi halde sabit
+FPS kullanılır. Zaman dosyası ile video arasındaki süre farkı hem %10'u
+hem 0,1 saniyeyi aşıyorsa işlem durur. Yalnızca aynı kayda ait olduğundan
+eminseniz gelişmiş ayarlarda farkı onaylayın. API alanı `zaman_onay=true`,
+komut satırı seçeneği `--zaman-onay` şeklindedir. Bu onay, kare sayısı ve
+zaman sırası denetimlerini kaldırmaz. `aci`, `rota`, `koniler`,
 `kutu`, `kareler`, `bas_kare` alanları aşağıdaki test ayarlarını kullanır.
 Sayı dizilerini boşlukla ayırın. Tarayıcı kaydında video dosyasındaki FPS
 kullanılır. Kare zamanlarının ayrıca kaydedilmesi gerekiyorsa aşağıdaki
 PowerShell kamera komutlarını kullanın. MP4 ile birlikte zaman dosyasını
 **Gelişmiş ayarlar** bölümünden seçin.
 
-İstek analiz bitene kadar açık kalır. Başarıda HTTP 201 ile `id`, `sonuc`
+İstek analiz bitene kadar açık kalır. Başarıda HTTP 201 ile `id`, `sporcu`, `sonuc`
 ve `dosyalar` döner. Aynı süreçte devam eden bir analiz varsa 409,
 250 MiB üstü video için 413, desteklenmeyen dosya uzantısı için 415,
 geçersiz ayar veya belirsiz ölçüm için 422 döner.
+
+Profil oluşturmak için `POST /api/sporcular` isteğinde JSON olarak
+`{"ad":"Ada Kaya","takim":"Genç"}` gönderin. Dönen `id` değerini analiz
+formunda `sporcu_id` alanına ekleyebilirsiniz. `GET /api/sporcular` profilleri,
+`GET /api/gecmis?sporcu_id=<id>` seçilen sporcunun ölçümlerini listeler.
+`PUT /api/analiz/<kimlik>/sporcu` ile `{"sporcu_id":null}` göndermek atamayı kaldırır.
 
 Bu servis tek kullanıcı ve tek Uvicorn süreci için tasarlandı. Kimlik
 doğrulaması yoktur. Yalnızca yerel ve güvenilir videolarla kullanın.
@@ -56,9 +125,27 @@ Otomatik süre tahminlerini görsellerden kontrol edin.
 React kaynakları `frontend` içindedir. `api_deneme.html` oluşturulan
 tek dosyalı sürümdür. Bu dosyayı doğrudan düzenlemeyin. Uygulamayı
 kullanırken ayrı bir Node sunucusu veya internet bağlantısı gerekmez.
-**Geçmiş** sekmesi bu tarayıcıdaki son 40 analiz için dosya adı, zaman,
-test, süre ve rapor kimliğini saklar. Tarayıcı verilerini temizlemek
-bilgisayardaki raporları silmez.
+
+**Sporcular** sekmesinden ad soyad ve isteğe bağlı takım bilgisiyle profil
+oluşturun. Analiz öncesinde sporcu seçebilir veya **Geçmiş** sekmesinden
+bir sonucu açıp **Atamayı kaydet** ile sporcuyu sonradan belirleyebilirsiniz.
+Profil silindiğinde raporlar **Atanmamış ölçümler** filtresinde kalır.
+
+**Sporcular → Ölçümler ve gelişim** bölümünde test, mesafe ve rotaya göre
+bir parkur seçin. Son, en iyi ve ortalama süreler seçilen grubun tamamını
+kapsar. İki veya daha fazla ölçüm varsa grafik analiz sırasını gösterir.
+Tarihler raporun oluşturulduğu zamana aittir. Videonun çekim tarihi farklı
+olabilir. Mesafesi eksik raporlarda parkur eşleşmesini kendiniz kontrol edin.
+
+Varsayılan karşılaştırma son iki ölçümü kullanır. Açılır listelerle iki farklı
+ölçüm seçebilirsiniz. Yüzde farkı önceki süreye göre hesaplanır. Örneğin
+5 saniyeden 4 saniyeye düşen bir süre %20 kısalmıştır.
+
+Sunucu açılırken önceki geçerli API raporlarını mevcut atamaları koruyarak
+geçmişe ekler. Profiller ve rapor bağlantıları `sonuclar/api/tempo.sqlite3`
+içinde tutulur. Yedek almak için sunucuyu durdurup `sonuclar/api` klasörünün
+tamamını kopyalayın. Tarayıcı verilerini temizlemek bu arşivi silmez.
+Giriş kontrolü bulunmadığından sunucuyu yalnızca yerel bilgisayarda çalıştırın.
 
 Kaynaklar değiştiğinde proje kökünde aşağıdaki komutları çalıştırın.
 
@@ -112,7 +199,9 @@ Kare alım zamanlarının kullanılabilmesi için iki dosyayı birlikte tutun.
 Diğer dosyalarda sabit FPS varsayılır. Ağır çekim ve değişken FPS süreyi bozabilir.
 
 Varsayılan `--aci otomatik` seçeneğinde ilk ve son koni arasındaki düşey
-fark yatay farkın dörtte birini aşıyorsa yaklaşan koşu yöntemi seçilir.
+fark yatay farkın dörtte birini aşmıyorsa yandan takip seçilir. Aşıyorsa
+derinlik takibi yapılır. Yatay fark en az düşey fark kadarsa bu çekim
+çapraz olarak gösterilir. Koşunun yönü başlangıç konumundan belirlenir.
 Kamera eğimi bu seçimi yanıltabilir. Açıyı komutta da belirleyebilirsiniz.
 
 - `--aci yan` takip kutusunun yatay merkezini konilerin dikey
@@ -123,7 +212,20 @@ Kamera eğimi bu seçimi yanıltabilir. Açıyı komutta da belirleyebilirsiniz.
   ayakkabının koni tabanı hizasına gelişini arar. Hiza yatay varsayılır.
   Bitişte konilerin düşey açıklığının %2,5'i kadar (en az 2 piksel)
   yaklaşma payı vardır. Bu yöntem kameradan uzaklaşan koşular için uygun değildir.
+- `--aci uzaklasan` ile yakın koniden uzağa koşulur. Sporcunun takip
+  kutusunun alt kenarı izlenir. Bitişten sonra da ayakları kadrajda tutun.
+- `--aci capraz` hem yatay hem düşey ayrım gerektirir. Yöne göre
+  ayakkabı hizası veya kutunun alt kenarı kullanılır.
 
+Sprint ve Mekik takibinde `takip.csv` içindeki `koni_konumu`, eşit aralıklı
+üç koniyi 0, 1 ve 2 konumlarına taşıyan tek boyutlu perspektif hesabıdır.
+Uzaklaşan Sprint geçişleri ve derinlikte Mekik yön değişimleri bu hesabı
+kullanır. Kamera sabit, koşu hattı düz olmalıdır. Tüm sahanın ölçüleri
+bu yöntemle çıkarılamaz.
+
+Küçük Sprint videolarında otomatik tespit için görüntü en fazla iki kat
+büyütülür. Rapordaki piksel koordinatlarını özgün boyuta çevirmek için
+`koordinat_olcegi` değerine bölün. Elle girişlerde özgün pikselleri kullanın.
 Koniyle ayağın örtüşmesi ve perspektif süreyi etkileyebilir.
 `gecisler.jpg` görüntülerinde turuncu koni hizasını, yeşil takip kutusunu
 ve yaklaşan koşuda kırmızı ayakkabı işaretlerini kontrol edin. İki yöntemin
@@ -165,8 +267,10 @@ Mesafe varsayılan olarak 5 + 5 metredir. `--mesafe` gidiş ve dönüş toplamı
 - `--aci yan` takip kutusunun yatay merkezini izler. Dönüş, kutunun
   gidiş yönündeki en uzak konumuna yakın karelerin ortasıdır. İsteğe bağlı
   `--kutu X Y EN BOY` ile ilk kareden CSRT takibi başlatılır.
-- Varsayılan otomatik seçim, konilerin düşey farkı yatay farkın dörtte
-  birinden fazlaysa yaklaşan koşuyu seçer. `--kareler GIRIS DONUS CIKIS`
+- Dönüş konisi daha uzaktaysa `--aci uzaklasan` ile kutunun alt kenarı
+  izlenir. Otomatik veya çapraz seçimde gidiş yönünü kırmızı geçiş ve sarı
+  dönüş konilerinin konumu belirler. İki koniyle üç noktalı perspektif
+  hesabı yapılmaz. `--kareler GIRIS DONUS CIKIS`
   ile üç olayı sıfır tabanlı kare olarak elle belirleyebilirsiniz.
 
 `sonuclar/saha_testleri/<çalışma>/505` klasöründe `gecisler.jpg` ile
@@ -224,7 +328,10 @@ sırayla üç tabanı tıklayın. `--koniler X1 Y1 X2 Y2 X3 Y3` de kullanılabil
 
 `--aci yan` seçeneği takip kutusunun merkezini kullanır. İsteğe bağlı
 `--kutu X Y EN BOY` ile ilk karede sporcuyu seçin. `--aci yaklasan`
-çapraz çekimde açık zemindeki koyu ayakkabıları izler. Varsayılan seçim
+ilk bölümde kameraya doğru koşulduğunu belirtir. `--aci uzaklasan`
+ilk bölümde uzaklaşmayı belirtir. Ayakkabılar ilk karede ayırt edilemiyorsa,
+sporcu kutusu girildiyse veya uzaklaşma elle seçildiyse kutunun alt kenarı
+izlenir. Varsayılan seçim
 koni hizalarına bağlıdır. Dönüşler koni bölgesindeki kalışın orta
 karesiyle tahmin edilir. El teması ve resmi çizgi geçişi doğrulanmaz.
 `--kareler` ile çıkış, dönüşler ve bitişi sıfır tabanlı kare olarak
