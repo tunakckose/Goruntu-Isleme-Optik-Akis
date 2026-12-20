@@ -61,11 +61,11 @@ Harici kare zamanları girildiğinde ölçüm onları kullanır. Oynatma dosyan�
 | Test | Varsayılan düzen | Ölçüm |
 |---|---|---|
 | CMJ | Önden veya yandan çekim, görünür ayaklar ve gövde | Her tekrarın ayrılma ve iniş kareleri, uçuş süresi ve tahmini yükseklik |
-| Lateral Shuffle 2 | 5,25 × 2,06 m dikdörtgen | 8 bölüm, 29,24 m |
+| Lateral Shuffle | 5,25 × 2,06 m dikdörtgen | 8 bölüm, 29,24 m |
 | Yan adım + sprint | Sağa 5 m, sola 10 m | İki ayrı süre ve ortalama hız |
 | Shuttle Run | Sağ 5 m, sola 10 m, merkeze 5 m | Üç ayrı süre ve ortalama hız |
 
-Üç salon koşusunda sarı üst takibi başarısız olursa omuz ve kalça takibi denenir. Parkur düzeni ve koşu yönü seçilen testle eşleşmeli. Otomatik çıkış, gövdenin ilk sürekli yatay hareketinden tahmin edilir. Dönüşte yatay yön değişimi, koni geçişlerinde gövde merkezinin koni hizasına gelişi kullanılır. Bunlar ayak teması veya fotosel ölçümü değildir. Lateral Shuffle 2 sağ arkadan başlar, sol arka, sol ön, sağ ön ve sağ arka sırasını izler. Aynı yoldan ters sırada geri döner.
+Üç salon koşusunda sarı üst takibi başarısız olursa omuz ve kalça takibi denenir. Parkur düzeni ve koşu yönü seçilen testle eşleşmeli. Otomatik çıkış, gövdenin ilk sürekli yatay hareketinden tahmin edilir. Dönüşte yatay yön değişimi, koni geçişlerinde gövde merkezinin koni hizasına gelişi kullanılır. Bunlar ayak teması veya fotosel ölçümü değildir. Lateral Shuffle sağ arkadan başlar, sol arka, sol ön, sağ ön ve sağ arka sırasını izler. Aynı yoldan ters sırada geri döner.
 
 CMJ’de ayak ve kalça hareketleri yerel poz modeliyle takip edilir. Yüksek kare hızlı çekimde belirgin bir taban izi varsa ayrılma ve iniş bu izle karşılaştırılır. Ayak seviyesinin yerden ayrıldığı ve yere döndüğü kareleri doğrula. Tahmini yükseklik metre cinsinden 9,80665 × uçuş süresi² / 8 formülüyle hesaplanır. Kalkış ve iniş anında ağırlık merkezi yüksekliğinin aynı olduğu varsayılır. Geçmişte ve gelişim grafiğinde en yüksek tekrar gösterilir. Referans süresi en uzun uçuşla kıyaslanır.
 

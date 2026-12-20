@@ -3,7 +3,7 @@ import {Film} from 'lucide-react'
 
 export const salon={
   cmj:{file:'CMJ.mp4',title:'CMJ',brief:'Dikey sıçrama',guide:'Önden veya yandan çek. Ayaklar, kalça ve omuzlar görünür olsun. Sıçramadan önce ve inişten sonra kısa bir süre bekle.',fields:[]},
-  lateral:{file:'lateral shuffle 2.mp4',title:'Lateral Shuffle 2',brief:'Dikdörtgen parkur',guide:'Sağ arkadan başla. Sol arka, sol ön, sağ ön ve sağ arkaya ilerle. Aynı yolu ters sırada dön. Dört koni ve sporcunun gövdesi görünsün.',fields:['Uzun kenar (m)','Kısa kenar (m)'],defaults:{mesafe:'5.25',ikinci:'2.06'}},
+  lateral:{file:'lateral shuffle 2.mp4',title:'Lateral Shuffle',brief:'Dikdörtgen parkur',guide:'Sağ arkadan başla. Sol arka, sol ön, sağ ön ve sağ arkaya ilerle. Aynı yolu ters sırada dön. Dört koni ve sporcunun gövdesi görünsün.',fields:['Uzun kenar (m)','Kısa kenar (m)'],defaults:{mesafe:'5.25',ikinci:'2.06'}},
   kombine:{file:'lateral shuffle+10m sprint.mp4',title:'Yan adım + sprint',brief:'Lateral Shuffle + 10 m',guide:'Ortadan sağa yan adımla ilerle, sağda yön değiştirip soldaki sarı koniye sprint at. Gövde ve bitiş konisi görünsün.',fields:['Yan adım (m)','Sprint (m)'],defaults:{mesafe:'5',ikinci:'10'}},
   shuttle:{file:'shuttle run.mp4',title:'Shuttle Run',brief:'Merkezden 5–10–5',guide:'Ortadan sağa, sonra sola koş. Merkezden tekrar geçerek bitir. Gövde ve merkez konisi görünsün.',fields:['Komşu koniler arası (m)'],defaults:{mesafe:'5'}}
 }
