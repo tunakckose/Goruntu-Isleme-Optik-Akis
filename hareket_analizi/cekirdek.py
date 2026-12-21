@@ -59,10 +59,12 @@ def roi_sec(kare):
     return roi_dogrula(roi, kare.shape)
 
 
-def lucas_kanade(onceki, simdiki, roi):
+def lucas_kanade(onceki, simdiki, roi, onplan_maskesi=None):
     x, y, w, h = roi
     maske = np.zeros_like(onceki)
     maske[y:y+h, x:x+w] = 255
+    if onplan_maskesi is not None:
+        maske = cv2.bitwise_and(maske, onplan_maskesi)
     p0 = cv2.goodFeaturesToTrack(onceki, mask=maske, maxCorners=250,
                                 qualityLevel=0.01, minDistance=5, blockSize=7)
     bos = np.empty((0, 2), dtype=np.float32)

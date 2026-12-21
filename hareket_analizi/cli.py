@@ -18,12 +18,12 @@ def parser_olustur():
     p = argparse.ArgumentParser(
         description="Optik akış ile hareket tespiti (spor ve güvenlik modları). "
                     "Kaynak verilmezse videolar klasörü listelenir.")
-    p.add_argument("--mod", choices=("spor", "guvenlik"), default="spor",
+    p.add_argument("--mod", choices=("spor", "sporcu", "guvenlik"), default="spor",
                    help="uygulama modu (varsayılan: spor)")
     p.add_argument("--kaynak", "--video", type=kaynak_degeri, metavar="KAYNAK",
                    help="video dosyası veya kamera indeksi (ör. 0)")
     p.add_argument("--roi", type=int, nargs=4, metavar=("X", "Y", "W", "H"),
-                   help="spor modu analiz alanı (orijinal koordinatlarda X Y W H)")
+                   help="spor: sabit alan; sporcu: ilk karede sıkı sporcu kutusu (X Y W H)")
     p.add_argument("--baslangic", type=float, default=0)
     p.add_argument("--bitis", type=float)
     p.add_argument("--esik", type=float, default=None,
@@ -37,12 +37,16 @@ def parser_olustur():
     p.add_argument("--fps", type=float,
                    help="Dosya FPS değerini bilinen sabit FPS ile düzelt")
     p.add_argument("--penceresiz", action="store_true")
+    p.add_argument("--govde", action="store_true",
+                   help="Sporcu modunda yalnızca seçilen gövde bölgesini CSRT ile izle")
     p.add_argument("--cikti", type=Path, default=KOK / "sonuclar" / "optik_akis")
     return p
 
 
 def main():
     args = parser_olustur().parse_args()
+    if args.govde and args.mod != "sporcu":
+        raise SystemExit("--govde yalnızca --mod sporcu ile kullanılabilir.")
     kaynak = args.kaynak
     if kaynak is None:
         from .cekirdek import video_sec
@@ -60,6 +64,8 @@ def main():
             from . import spor
             spor.analiz(kaynak, args.cikti, args.roi, args.baslangic,
                         args.bitis, args.penceresiz,
-                        args.esik if args.esik is not None else 0.15, args.fps)
+                        args.esik if args.esik is not None else 0.15, args.fps,
+                        sporcu_takip=args.mod == "sporcu", telafi=not args.telafisiz,
+                        govde=args.govde)
     except (ValueError, cv2.error, OSError) as hata:
         raise SystemExit(f"Analiz tamamlanamadı: {hata}") from hata
