@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const b=await chromium.launch({channel:'chrome',headless:true})
@@ -9,7 +10,7 @@ try{
    const create=URL.createObjectURL.bind(URL)
    URL.createObjectURL=obj=>create(obj instanceof File&&obj.name==='10msprint 2.mp4'?new Blob(['unsupported'],{type:'video/mp4'}):obj)
  })
- await p.goto(process.env.TEMPO_URL+'/')
+ await enter(p)
  await p.locator('.drop input').setInputFiles('../Videolar/10msprint 2.mp4')
  await p.getByText('Sessiz önizleme',{exact:false}).waitFor()
  await p.getByText('İki duba çifti algılandı').waitFor()

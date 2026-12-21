@@ -1,4 +1,5 @@
-import {Job,Tools,Summary} from './Sunum'
+import {Gate,Account,UsersPage,Home} from './Access'
+import {Job,Tools} from './Sunum'
 import {salon,labels,Sample,CourseFields,Sections} from './Salon'
 import {usePlayback,PlaybackStatus,useCheck,Quality,Preview} from './Check'
 import React,{useEffect,useState,useRef} from 'react'
@@ -136,7 +137,7 @@ function Reopen({data,attach,busy}){
   </section>
 }
 
-function Result({remove,trash,play,correct,file,data,back,profiles,assign,busy,attach,open}){
+function Result({athlete,remove,trash,play,correct,file,data,back,profiles,assign,busy,attach,open}){
   const current=data.sporcu?.id||''
   const [owner,setOwner]=useState(current)
   const {sonuc:r,dosyalar:files}=data
@@ -147,7 +148,7 @@ function Result({remove,trash,play,correct,file,data,back,profiles,assign,busy,a
   return <>
     <button className="link" disabled={busy} onClick={back}><ArrowLeft/>Geri dön</button>
     <button className="link" disabled={busy} onClick={()=>window.print()}>Yazdır / PDF</button>
-    <button className="link" disabled={busy} onClick={remove}>{trash?'Tüm sürümleri geri al':'Çöp kutusuna taşı'}</button>
+    {!athlete&&<button className="link" disabled={busy} onClick={remove}>{trash?'Tüm sürümleri geri al':'Çöp kutusuna taşı'}</button>}
     {data.sporcu&&<p>{nameOf(data.sporcu)}</p>}
     {r.kare_adimi_s>0&&<p>Geçişte bir kare yaklaşık {Math.round(1000*r.kare_adimi_s)} ms. İşaretleri kare kare kontrol et.</p>}
     {r.ters_parkur&&<p>Ters yönde koşu algılandı. Sağ ve sol etiketleri standart parkura göredir.</p>}
@@ -175,10 +176,10 @@ function Result({remove,trash,play,correct,file,data,back,profiles,assign,busy,a
       {r.aci==='capraz'&&r.yon&&' · '+angles[r.yon]}
       {r.yontem&&<small>Ölçüm yöntemi · {r.yontem}</small>}
     </span></div>}
-    <fieldset className="ownership" disabled={busy||trash||!!data.sonraki}>
+    {!athlete&&<fieldset className="ownership" disabled={busy||trash||!!data.sonraki}>
       <AthleteSelect profiles={profiles} value={owner} onChange={setOwner}/>
       <button className="primary" disabled={owner===current} onClick={()=>assign(owner)}>Atamayı kaydet</button>
-    </fieldset>
+    </fieldset>}
     {r.salon&&r.test!=='serbest'&&<Sections r={r}/>}
     {r.spider_mod==='yon'&&<Directions r={r}/>}
     <div className="stats">{(r.sicramalar?[[Activity,'En iyi sıçrama',num(r.en_iyi_cm),'cm'],[Gauge,'Ortalama',num(r.ortalama_cm),'cm'],[Timer,'En uzun uçuş',r.sure_s.toLocaleString('tr-TR',{minimumFractionDigits:3,maximumFractionDigits:3}),'sn']]:[[Timer,r.spider_mod==='yon'?r.turlar.length+' tam tur':'Toplam süre',num(r.sure_s??r.toplam_s),'sn'],[Gauge,'Ortalama hız',r.ortalama_m_s?num(r.ortalama_m_s*3.6):'—','km/sa'],[Route,'Mesafe',m??'—','m']]).map(([Icon,label,v,u])=>
@@ -191,13 +192,13 @@ function Result({remove,trash,play,correct,file,data,back,profiles,assign,busy,a
         {Object.entries(files).map(([name,url])=><a className="report" key={name} href={url} download={name}><FileText/>{name}<Download/></a>)}
       </section>
     </div>
-    {!trash&&!file&&!data.sonraki&&data.video_ozeti&&files['iz.json']&&<Reopen {...{data,attach,busy}}/>}
-    {!file&&!data.video_ozeti&&<p className="hint">Bu eski kayıtta video doğrulama bilgisi yok. Düzeltmek için özgün videoyu yeni analizde aç.</p>}
+    {!athlete&&!trash&&!file&&!data.sonraki&&data.video_ozeti&&files['iz.json']&&<Reopen {...{data,attach,busy}}/>}
+    {!athlete&&!file&&!data.video_ozeti&&!r.video.startsWith("Kurgusal deneme")&&<p className="hint">Bu eski kayıtta video doğrulama bilgisi yok. Düzeltmek için özgün videoyu yeni analizde aç.</p>}
     {file&&<PlaybackStatus play={play}/>}
     {file&&play.url&&files['iz.json']&&<Replay key={data.id+play.url} {...{play,r,correct,busy}} src={files['iz.json']}/>}
-    <section className="panel gallery"><div className="row"><h2><Film/>Kontrol kareleri</h2><a href={files['gecisler.jpg']} target="_blank" rel="noreferrer"><Expand/>Büyüt</a></div>
+    {files['gecisler.jpg']&&<section className="panel gallery"><div className="row"><h2><Film/>Kontrol kareleri</h2><a href={files['gecisler.jpg']} target="_blank" rel="noreferrer"><Expand/>Büyüt</a></div>
       <p>Sonuçlar video üzerinden tahmin edildi. Geçiş anlarını görüntülerle karşılaştır.</p>
-      <img src={files['gecisler.jpg']} alt="Analizde seçilen kareler"/></section>
+      <img src={files['gecisler.jpg']} alt="Analizde seçilen kareler"/></section>}
   </>
 }
 
@@ -218,16 +219,18 @@ function downloadRows(rows){
   setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 
-function App(){
+function App({user,logout}){
+  const athlete=user.rol==='sporcu'
+  const demo=user.rol==='demo'
   const [test,pick]=useState('sprint'),[opts,update]=useState(defaults('sprint'))
   const [file,setFile]=useState(null),[mode,setMode]=useState('file')
   const [pistChoice,setPist]=useState(null)
   const [track,setTrack]=useState(null)
-  const [page,setPage]=useState('new'), [result,setResult]=useState(null)
+  const [page,setPage]=useState('home'), [result,setResult]=useState(null)
   const [job,setJob]=useState(null),[trash,setTrash]=useState(false)
   const [busy,setBusy]=useState(false),[error,showError]=useState(''),[online,setOnline]=useState(null)
   const [past,setPast]=useState([]),[profiles,setProfiles]=useState([])
-  const [selected,choose]=useState(''),[filter,filterBy]=useState('all')
+  const [selected,choose]=useState(''),[filter,filterBy]=useState(user.sporcu_id||'all')
   const [revision,refresh]=useState(0)
   useEffect(()=>{
     let active=true
@@ -236,7 +239,7 @@ function App(){
       setProfiles(rows)
       choose(id=>rows.some(p=>p.id===id)?id:'')
     }).catch(()=>{if(active)showError('Sporcu listesi yüklenemedi.')})
-    if(page!=='profiles'&&!result){
+    if((page==='home'||page==='history')&&!result){
       setPast(null)
       readApi('/api/gecmis'+(trash?'?silinen=true':'')).then(rows=>{if(active)setPast(rows)})
         .catch(()=>{if(active){setPast([]);showError('Geçmiş yüklenemedi.')}})
@@ -272,6 +275,7 @@ function App(){
     ping();const timer=setInterval(ping,30000);return ()=>clearInterval(timer)
   },[])
   function navigate(p){
+    setPast(null)
     if(p!=='history'){setTrash(false);search('');chooseKind('');limitQuality('')}
     attach(null);setMode('file');showError('');setResult(null);setPage(p);window.scrollTo(0,0)
   }
@@ -285,7 +289,7 @@ function App(){
       }
       const r=await readApi(url,options)
       if(profile){refresh(n=>n+1);return true}
-      setResult(r);window.scrollTo(0,0)
+      setPast(null);setResult(r);window.scrollTo(0,0)
     }catch(e){
       showError(e instanceof TypeError?'Sunucuya ulaşılamadı. Yerel sunucuyu kontrol et.':e.message)
       if(!result&&url.startsWith('/api/analiz/')&&e.status===422){
@@ -357,26 +361,30 @@ function App(){
   }
   return <>
     <header><div className="wrap head">
-      <button className="brand" aria-label="Tempo" disabled={busy} onClick={()=>navigate('new')}>
+      <button className="brand" aria-label="Tempo" disabled={busy} onClick={()=>navigate('home')}>
         <svg viewBox="240 76 888 760" aria-hidden="true"><use href="#tempo-logo"/></svg>
         <svg viewBox="185 852 972 284" aria-hidden="true"><use href="#tempo-logo"/></svg>
       </button>
-      <nav>{[['new',Activity,'Yeni analiz'],['profiles',Users,'Sporcular'],['history',History,'Geçmiş']].map(([key,Icon,label])=>
-        <button key={key} disabled={busy} aria-current={page===key?'page':undefined} onClick={()=>{filterBy('all');navigate(key)}}><Icon/>{label}</button>)}</nav>
+      <nav>{[['home',Gauge,'Panel'],...(athlete?[]:[['new',Activity,'Yeni analiz'],['profiles',Users,'Sporcular']]),['history',History,'Geçmiş']].map(([key,Icon,label])=>
+        <button key={key} disabled={busy} aria-current={page===key?'page':undefined} onClick={()=>{filterBy(user.sporcu_id||'all');navigate(key)}}><Icon/>{label}</button>)}</nav>
       <div className={'status '+(online?'ok':'')}><i/>{online===null?'Bağlanıyor':online?'Sistem hazır':'Çevrimdışı'}</div>
+      <Account {...{user,logout,busy,navigate}}/>
     </div></header>
     <main className="wrap">
-      {result?<Result trash={trash} remove={async()=>{
+      {demo&&<p className="demoStrip">Demo oturumu · Kurgusal sporcular ve geçici ölçümler. Çıkışta silinir.</p>}
+      {result?<Result athlete={athlete} trash={trash} remove={async()=>{
         if(!trash&&!window.confirm('Bu deneme ve tüm düzeltmeleri çöp kutusuna taşınsın mı?'))return
         if(await request('/api/analiz/'+result.id+'/cop?sil='+!trash,{method:'PUT'},true))navigate('history')
       }} key={result.id} play={page==='new'?play:reviewPlay} correct={correct} file={reviewFile}
         attach={video=>attach(video)} open={id=>{attach(null);setPage('history');request('/api/analiz/'+id)}} data={result} back={()=>navigate(page)} {...{profiles,busy}}
         assign={id=>request('/api/analiz/'+result.id+'/sporcu',jsonBody('PUT',{sporcu_id:id||null}))}/>:
+      page==='home'?<Home {...{user,profiles,tests,navigate,busy}} rows={past} open={id=>request('/api/analiz/'+id)}/>:
+      page==='users'||page==='password'?<UsersPage key={page} user={user} profiles={profiles} password={page==='password'}/>:
       page==='profiles'?<Profiles {...{profiles,busy}} save={(id,options)=>request('/api/sporcular'+(id?'/'+id:''),options,true)}
         start={id=>{choose(id);navigate('new')}} history={id=>{filterBy(id);navigate('history')}}/>:page==='history'?<>
-        <Tools trash={trash} toggle={()=>{setTrash(!trash);filterBy('all');search('');chooseKind('');limitQuality('')}} rows={past||[]} tests={tests}/>
+        {!athlete&&<Tools admin={user.rol==='yonetici'} trash={trash} toggle={()=>{setPast(null);setTrash(!trash);filterBy('all');search('');chooseKind('');limitQuality('')}} rows={past||[]} tests={tests}/>}
         <h1>{trash?'Silinen ölçümler':'Analiz geçmişi'}</h1><p className="sub">{active?active.length+' ölçüm'+(visible.length>active.length?' · '+(visible.length-active.length)+' önceki sürüm':''):'Yükleniyor…'}</p>
-        <AthleteSelect profiles={profiles} value={filter} onChange={filterBy} filter/>
+        {!athlete&&<AthleteSelect profiles={profiles} value={filter} onChange={filterBy} filter/>}
         <div className="filters">
           <label>Ara<input type="search" value={query} placeholder="Dosya, sporcu veya takım" onChange={e=>search(e.target.value)}/></label>
           <label>Test<select value={kind} onChange={e=>chooseKind(e.target.value)}>
@@ -394,7 +402,7 @@ function App(){
         </section></>:<>
         <div className="title"><h1>Yeni analiz</h1><button className="guide" onClick={()=>dialog.current.showModal()}><BookOpen/>Çekim rehberi</button></div>
         <p className="sub">Test türünü seç, videonu yükle veya kamerayla kaydet.</p>
-        <Summary rows={past||[]} profiles={profiles} tests={tests}/>
+
         <form onSubmit={submit}><fieldset disabled={busy}>
           <div className="cards">{order.map((id,i)=><button key={id} type="button" aria-pressed={id===test} onClick={()=>{
             if(id===test)return
@@ -402,7 +410,7 @@ function App(){
             resetTrack();pick(id);update(defaults(id));showError('')
           }}><div><strong>{tests[id][0]}</strong><span>{tests[id][1]}</span></div><Diagram index={i}/>{test===id&&<i><Check size={12} strokeWidth={3}/></i>}</button>)}</div>
           <div className="columns">
-            <Source {...{drill,track,setTrack,play,info,file,test,pist,setPist,mode,setMode,error:showError}} opts={opts} update={update} setFile={f=>{resetTrack();if(!f)update(defaults(test));setFile(f);showError('')}}/>
+            <Source {...{demo,drill,track,setTrack,play,info,file,test,pist,setPist,mode,setMode,error:showError}} opts={opts} update={update} setFile={f=>{resetTrack();if(!f)update(defaults(test));setFile(f);showError('')}}/>
             <Settings drill={drill} spiderMode={spiderMode} pending={file&&(!info||play.pending||(!play.url&&pist))} key={test+Boolean(file)+pist+manual} {...{test,pist,opts,busy,file,profiles,selected,choose,change:(k,v)=>{
               if(k==='aci')showError('')
               if(k==='kareler'||k==='rota'){
@@ -425,7 +433,7 @@ function App(){
     </dialog>
   </>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+createRoot(document.getElementById('root')).render(<Gate>{(user,logout)=><App {...{user,logout}}/>}</Gate>)
 const defaults=t=>salon[t]?{...salon[t].defaults}:({...(t==='505'?{destek:'otomatik'}:{}),mesafe:t==='sprint'?'10':t==='505'?'10':'',aci:'otomatik',rota:'otomatik'})
 function Diagram({index}){
   const paths=['M9 43L79 10','M12 37L59 12Q73 6 78 16T70 30L28 49',
@@ -478,7 +486,7 @@ function CameraInput({onFile,error}){
     {state==='hazır'&&<button type="button" className="floating white" onClick={()=>{recorder.current.start(1000);set('kayıt')}}><span className="record"/>Kaydı başlat</button>}
     {state==='kayıt'&&<button type="button" className="floating white" onClick={()=>recorder.current.stop()}><Square size={15} fill="#d33333" color="#d33333"/>{time(sec)} · Kaydı bitir</button>}</div>
 }
-function Source({drill,track,setTrack,play,info,opts,update,file,setFile,mode,setMode,error,test,pist,setPist}){
+function Source({demo,drill,track,setTrack,play,info,opts,update,file,setFile,mode,setMode,error,test,pist,setPist}){
   const manual=!!opts.iki_kare
   const picker=useRef(), {url,onError}=play
   const [drag,setDrag]=useState(false)
@@ -495,7 +503,7 @@ function Source({drill,track,setTrack,play,info,opts,update,file,setFile,mode,se
         <button type="button" key={m} aria-pressed={mode===m} onClick={()=>{error('');setMode(m)}}><Icon/>{name}</button>)}</div>}
       {file&&<button type="button" className="link" onClick={()=>{setFile(null);error('')}}><X/>Kaldır</button>}
     </div>
-    {!file&&mode==='file'&&salon[test]&&<Sample key={test} {...{test,choose,error}}/>}
+    {!demo&&!file&&mode==='file'&&salon[test]&&<Sample key={test} {...{test,choose,error}}/>}
     {file&&<Quality {...{info,pist,drill,manual,test}}/>}
     {file&&test==='sprint'&&<label className="confirm"><input type="checkbox" checked={manual}
       onChange={e=>{update({...defaults(test),mesafe:e.target.checked?'':'10',iki_kare:e.target.checked});error('')}}/>İki kare arasında süre ölç</label>}

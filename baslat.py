@@ -16,7 +16,10 @@ URL = f"http://{HOST}:{PORT}"
 def hazir():
     try:
         with urlopen(URL+"/api/testler", timeout=1) as cevap:
-            return {"serbest", "cmj", "sprint"}.issubset(json.load(cevap)["testler"])
+            if not {"serbest", "cmj", "sprint"}.issubset(json.load(cevap)["testler"]):
+                return False
+        with urlopen(URL+"/api/oturum", timeout=1) as cevap:
+            return "kurulum" in json.load(cevap)
     except (OSError, KeyError, TypeError, ValueError):
         return False
 

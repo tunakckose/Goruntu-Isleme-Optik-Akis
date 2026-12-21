@@ -25,7 +25,7 @@ import io
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from hareket_analizi.yedek import yedekle
-from hareket_analizi import ilerleme, salon, yeni_505, yeni_mekik, yeni_spider, yeni_sprint
+from hareket_analizi import oturum, ilerleme, salon, yeni_505, yeni_mekik, yeni_spider, yeni_sprint
 from hareket_analizi.rapor import ozet_yaz, csv_yaz
 from hareket_analizi.on_kontrol import on_kontrol
 from hareket_analizi.video_girdi import calistir
@@ -50,10 +50,21 @@ async def baslat(app):
         except (OSError, ValueError, sqlite3.Error):
             logging.exception("Günlük yedek oluşturulamadı")
     aktar(SONUCLAR, TESTLER)
+    oturum.kur(SONUCLAR)
     yield
 
 
 app = FastAPI(title="Saha Analizi", version="1.2", lifespan=baslat)
+oturum.bagla(app, lambda: SONUCLAR)
+
+
+def arsiv_koku():
+    user = oturum.aktif.get()
+    if user and user["rol"]=="demo":
+        return Path(user["tmp"].name)
+    return SONUCLAR
+
+
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["GET", "POST", "PUT", "DELETE"])
@@ -84,18 +95,19 @@ def sporcu_bul(db, kimlik):
 
 @app.get("/api/sporcular")
 def sporcular():
-    with baglanti(SONUCLAR) as db:
+    sid = oturum.sporcu()
+    with baglanti(arsiv_koku()) as db:
         return [dict(r) for r in db.execute("""SELECT s.id, s.ad, s.takim, yas, boy_cm, kilo_kg, brans, COUNT(o.id) AS adet,
             MAX(o.tarih) AS son FROM sporcu s LEFT JOIN profil_detay USING(id) LEFT JOIN olcum o ON o.sporcu_id=s.id
             AND NOT EXISTS (SELECT 1 FROM duzeltme WHERE onceki=o.id)
             AND NOT EXISTS (SELECT 1 FROM cop WHERE id=o.id)
-            GROUP BY s.id ORDER BY s.ad COLLATE NOCASE, s.takim""")]
+            WHERE (? IS NULL OR s.id=?) GROUP BY s.id ORDER BY s.ad COLLATE NOCASE, s.takim""",(sid,sid))]
 
 
 def profil_yaz(profil, kimlik=None):
     ad, takim = (" ".join(t.split()) for t in (profil.ad, profil.takim))
     anahtar = json.dumps([ad.casefold(), takim.casefold()])
-    with baglanti(SONUCLAR) as db:
+    with baglanti(arsiv_koku()) as db:
         try:
             if kimlik is None:
                 kimlik = uuid4()
@@ -123,15 +135,22 @@ def profil_duzenle(kimlik: UUID, profil: Profil):
 
 @app.delete("/api/sporcular/{kimlik}", status_code=204)
 def profil_sil(kimlik: UUID):
-    with baglanti(SONUCLAR) as db:
+    with baglanti(arsiv_koku()) as db:
         sporcu_bul(db, kimlik)
+        if oturum.aktif.get()["rol"]!="demo" and db.execute("SELECT 1 FROM hesap WHERE sporcu_id=?", (str(kimlik),)).fetchone():
+            raise HTTPException(409,"Hesaba bağlı sporcu profili silinemez.")
         db.execute("DELETE FROM sporcu WHERE id=?", (str(kimlik),))
     return Response(status_code=204)
 
 
 @app.get("/api/gecmis")
 def gecmis(sporcu_id: UUID | None = None, silinen: bool = False):
-    with baglanti(SONUCLAR) as db:
+    with baglanti(arsiv_koku()) as db:
+        sid = oturum.sporcu()
+        if sid:
+            if silinen or (sporcu_id and str(sporcu_id)!=sid):
+                raise HTTPException(403,"Yalnız kendi ölçümlerini görebilirsin.")
+            sporcu_id = UUID(sid)
         sporcu_bul(db, sporcu_id)
         sorgu = """SELECT o.*, s.ad, s.takim, p.mesafe_m, p.rota, d.destek_ayagi,
                    a.onceki, b.yeni AS sonraki, x.kalite, x.turlar, x.deneme_tarihi
@@ -140,6 +159,8 @@ def gecmis(sporcu_id: UUID | None = None, silinen: bool = False):
                    LEFT JOIN destek d ON d.id=o.id
                    LEFT JOIN sporcu s ON o.sporcu_id=s.id LEFT JOIN parkur p ON p.id=o.id"""
         sorgu += " WHERE o.id " + ("IN" if silinen else "NOT IN") + " (SELECT id FROM cop)"
+        if sid:
+            sorgu += " AND b.yeni IS NULL"
         params = ()
         if sporcu_id:
             sorgu += " AND o.sporcu_id=?"
@@ -147,6 +168,8 @@ def gecmis(sporcu_id: UUID | None = None, silinen: bool = False):
         rows = []
         for r in db.execute(sorgu+" ORDER BY o.tarih DESC, o.rowid DESC", params):
             row = dict(r)
+            if sid:
+                row["onceki"] = None
             if row["turlar"]:
                 row["turlar"] = json.loads(row["turlar"])
             rows.append(row)
@@ -155,7 +178,7 @@ def gecmis(sporcu_id: UUID | None = None, silinen: bool = False):
 
 @app.put("/api/analiz/{kimlik}/cop")
 def cop(kimlik: UUID, sil: bool):
-    with baglanti(SONUCLAR) as db:
+    with baglanti(arsiv_koku()) as db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM olcum WHERE id=?", (str(kimlik),)).fetchone():
             raise HTTPException(404, "Ölçüm bulunamadı.")
@@ -171,7 +194,7 @@ def cop(kimlik: UUID, sil: bool):
 @app.post("/api/yedek")
 def yedek():
     try:
-        p = yedekle(SONUCLAR, elle=True)
+        p = yedekle(arsiv_koku(), elle=True)
         if p is None:
             raise HTTPException(404, "Yedeklenecek arşiv yok.")
         return {"dosya": p.name}
@@ -181,18 +204,18 @@ def yedek():
 
 @app.get("/api/islem/{islem}")
 def durum(islem: UUID):
-    return ilerleme.durum(islem)
+    return ilerleme.durum((oturum.aktif.get()["id"],islem))
 
 
 @app.delete("/api/islem/{islem}")
 def iptal(islem: UUID):
-    return ilerleme.durum(islem, True)
+    return ilerleme.durum((oturum.aktif.get()["id"],islem), True)
 
 
 @app.put("/api/analiz/{kimlik}/sporcu")
 def ata(kimlik: UUID, atama: Atama):
     sonuc_bul(kimlik)
-    with baglanti(SONUCLAR) as db:
+    with baglanti(arsiv_koku()) as db:
         sporcu = sporcu_bul(db, atama.sporcu_id)
         if db.execute("SELECT 1 FROM duzeltme WHERE onceki=?", (str(kimlik),)).fetchone():
             raise HTTPException(409, "Atamayı son sürümden değiştirin.")
@@ -206,6 +229,16 @@ def ata(kimlik: UUID, atama: Atama):
 @app.get("/", include_in_schema=False)
 def deneme():
     return FileResponse(KOK / "api_deneme.html")
+
+
+@app.get("/giris.mp4", include_in_schema=False)
+def giris_video():
+    return FileResponse(KOK / "frontend" / "giris.mp4", media_type="video/mp4")
+
+
+@app.get("/giris.jpg", include_in_schema=False)
+def giris_kapak():
+    return FileResponse(KOK / "frontend" / "giris.jpg", media_type="image/jpeg")
 
 
 @app.get("/api/testler")
@@ -238,7 +271,7 @@ def sayilar(metin, adet, alan):
 
 
 def sonuc_bul(kimlik):
-    klasor = SONUCLAR / str(kimlik)
+    klasor = arsiv_koku() / str(kimlik)
     try:
         var = (klasor / "ozet.json").is_file()
     except PermissionError as exc:
@@ -250,13 +283,16 @@ def sonuc_bul(kimlik):
 
 @app.get("/api/analiz/{kimlik}")
 def sonuc(kimlik: UUID):
-    klasor = sonuc_bul(kimlik)
-    with baglanti(SONUCLAR) as db:
+    with baglanti(arsiv_koku()) as db:
+        oturum.sahip(db,kimlik)
+        klasor = sonuc_bul(kimlik)
         satir = db.execute("SELECT sporcu_id FROM olcum WHERE id=?", (str(kimlik),)).fetchone()
         sporcu = sporcu_bul(db, satir[0]) if satir else None
         surum = db.execute("""SELECT
             (SELECT onceki FROM duzeltme WHERE yeni=?) AS onceki,
             (SELECT yeni FROM duzeltme WHERE onceki=?) AS sonraki""", (str(kimlik),)*2).fetchone()
+    if oturum.sporcu():
+        surum = {"onceki":None,"sonraki":None}
     kaynak = klasor/"kaynak.json"
     ozet = json.loads(kaynak.read_text(encoding="utf-8"))["sha256"] if kaynak.is_file() else None
     return {"id": str(kimlik), **dict(surum), "video_ozeti": ozet, "sporcu": sporcu, "sonuc": json.loads((klasor/"ozet.json").read_text(encoding="utf-8")),
@@ -266,6 +302,9 @@ def sonuc(kimlik: UUID):
 
 @app.get("/api/analiz/{kimlik}/dosya/{ad}")
 def dosya(kimlik: UUID, ad: str):
+    if oturum.sporcu():
+        with baglanti(arsiv_koku()) as db:
+            oturum.sahip(db,kimlik)
     klasor = sonuc_bul(kimlik)
     if ad not in DOSYALAR or not (klasor/ad).is_file():
         raise HTTPException(404, "Çıktı bulunamadı.")
@@ -451,15 +490,16 @@ def analiz(test: TestAdi, video: UploadFile,
         ayar.pop("kareler")
         ayar.update(pist_otomatik=False, kutu=None, bas_kare=None)
     if sporcu_id:
-        with baglanti(SONUCLAR) as db:
+        with baglanti(arsiv_koku()) as db:
             sporcu_bul(db, sporcu_id)
     if not KILIT.acquire(blocking=False):
         raise HTTPException(409, "Başka bir analiz sürüyor. Tamamlandığında tekrar deneyin.")
     kimlik = uuid4()
+    islem = (oturum.aktif.get()["id"],islem) if islem else None
     token = ilerleme.basla(islem)
     try:
-        SONUCLAR.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=SONUCLAR) as tmp:
+        arsiv_koku().mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=arsiv_koku()) as tmp:
             yol = video_kopyala(video,tmp,uzanti)
             hedef = Path(tmp)/"rapor"
             with yol.open("rb") as f:
@@ -493,7 +533,7 @@ def analiz(test: TestAdi, video: UploadFile,
             if test in ("sprint","505"):
                 csv_yaz([{k:v for k,v in rapor.items() if k!="video"}], hedef/"parkur.csv")
             ilerleme.bildir("Kaydediliyor")
-            with baglanti(SONUCLAR) as db:
+            with baglanti(arsiv_koku()) as db:
                 db.execute("BEGIN IMMEDIATE")
                 if onceki and db.execute("SELECT 1 FROM cop WHERE id=?", (str(onceki),)).fetchone():
                     raise HTTPException(409, "Önce ölçümü geri yükleyin.")
@@ -504,7 +544,7 @@ def analiz(test: TestAdi, video: UploadFile,
                         raise HTTPException(409, "Ölçüm değişti. Son sürümü yeniden açın.")
                     sporcu_id = satir["sporcu_id"]
                 sporcu_bul(db, sporcu_id)
-                dizin = SONUCLAR/str(kimlik)
+                dizin = arsiv_koku()/str(kimlik)
                 kaydet(db, hedef, rapor, str(sporcu_id) if sporcu_id else None, kimlik=str(kimlik), onceki=onceki)
                 if onceki:
                     db.execute("INSERT INTO duzeltme VALUES (?,?)", (str(onceki), str(kimlik)))

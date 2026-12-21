@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ try{
   })).reverse()
   await p.route('**/api/sporcular',r=>r.fulfill({json:profiles}))
   await p.route('**/api/gecmis',r=>r.fulfill({json:rows}))
-  await p.goto(process.env.TEMPO_URL+'/')
+  await enter(p)
   await p.locator('nav').getByText('Geçmiş').click()
   const athlete=p.locator('main>label select')
   await athlete.selectOption('a')

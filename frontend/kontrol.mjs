@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import { chromium } from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -8,7 +9,7 @@ const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headl
 try{
   const p=await browser.newPage({viewport:{width:1366,height:900}})
   p.on('pageerror',e=>console.log('Hata',e.message))
-  await p.goto(process.env.TEMPO_URL+'/')
+  await enter(p)
   await p.getByText('Sistem hazır').waitFor({timeout:5000})
   await p.evaluate(()=>document.fonts.ready)
   await p.screenshot({path:'.kontrol/masa.png',fullPage:true})
@@ -48,7 +49,7 @@ try{
   assert.equal(await stamp.inputValue(),'')
   await stamp.setInputFiles(old)
   await p.locator('nav button').last().click()
-  await p.locator('nav button').first().click()
+  await p.locator('nav button').nth(1).click()
   assert.equal(await stamp.inputValue(),'')
   await p.locator('.preVideo svg circle').first().waitFor({state:'attached'})
   assert.equal(await p.locator('.preVideo svg circle').count(),3)

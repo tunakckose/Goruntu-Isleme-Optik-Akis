@@ -23,6 +23,9 @@ def yedekle(kok, elle=False):
         db = Path(tmp)/"tempo.sqlite3"
         with closing(sqlite3.connect(kaynak)) as eski, closing(sqlite3.connect(db)) as yeni:
             eski.backup(yeni)
+            if yeni.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='oturum'").fetchone():
+                yeni.execute("DELETE FROM oturum")
+                yeni.commit()
             if yeni.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("Yedek veritabanı doğrulanamadı.")
             kimlikler = [str(UUID(x[0])) for x in yeni.execute("SELECT id FROM olcum")]

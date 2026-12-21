@@ -3,6 +3,8 @@ import argparse
 import os
 from pathlib import Path
 import socket
+import secrets
+import httpx
 import subprocess
 import tempfile
 import threading
@@ -18,6 +20,7 @@ def main():
     parser.add_argument("--tam", action="store_true", help="Dört parkuru ve 4K düzeltmelerini de çalıştır")
     parser.add_argument("--salon", action="store_true", help="Yalnızca dört yeni salon videosunu çalıştır")
     parser.add_argument("--sunum", action="store_true", help="Yalnızca sunum akışını çalıştır")
+    parser.add_argument("--oturum",action="store_true",help="Giriş, roller ve demo oturumunu sına")
     args = parser.parse_args()
     dizin = Path(__file__).resolve().parent / "frontend"
     subprocess.run(["node", "build.mjs"], cwd=dizin, check=True)
@@ -38,9 +41,13 @@ def main():
                 time.sleep(.1)
             else:
                 raise RuntimeError("Geçici sunucu başlatılamadı.")
-            testler = ["gelisim.test.mjs", "arsiv.test.mjs", "spider.test.mjs",
+            ortam["TEMPO_TEST_PASSWORD"] = secrets.token_urlsafe(24)
+            testler = ["oturum.test.mjs","gelisim.test.mjs", "arsiv.test.mjs", "spider.test.mjs",
                        "yon.test.mjs", "kontrol.mjs", "onizleme.test.mjs", "salon.test.mjs", "sunum.test.mjs"]
-            for test in (["sunum.test.mjs"] if args.sunum else ["salon.test.mjs"] if args.salon else testler):
+            if args.sunum or args.salon:
+                httpx.post(ortam["TEMPO_URL"]+"/api/kurulum", json={
+                    "email":"browser@example.org","sifre":ortam["TEMPO_TEST_PASSWORD"]}).raise_for_status()
+            for test in (["oturum.test.mjs"] if args.oturum else ["sunum.test.mjs"] if args.sunum else ["salon.test.mjs"] if args.salon else testler):
                 print(test, flush=True)
                 subprocess.run(["node", test], cwd=dizin, env=ortam, check=True, timeout=480)
         finally:

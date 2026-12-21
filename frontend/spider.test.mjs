@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -5,7 +6,7 @@ const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headl
 try {
   const p=await browser.newPage({viewport:{width:375,height:812}})
   p.on('pageerror',e=>console.error(e))
-  await p.goto(process.env.TEMPO_URL+'/')
+  await enter(p)
   await p.locator('.cards button').nth(3).click()
   await p.locator('.drop input').setInputFiles('../Videolar/spider-drill.mp4')
   await p.getByText(/Yön koşusu · Sporcunun/).waitFor()

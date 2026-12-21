@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -8,12 +9,13 @@ try{
   p.setDefaultTimeout(15000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  await p.goto(base+'/')
+  await enter(p)
   const ad='Yön denemesi '+Date.now()
   const athlete=await p.request.post(base+'/api/sporcular',{data:{ad}})
   const {id}=await athlete.json()
   try{
     await p.reload()
+    await p.locator('nav').getByText('Yeni analiz',{exact:true}).click()
     await p.locator('.cards button').nth(3).click()
     await p.locator('.drop input').setInputFiles('../Videolar/spider-drill.mp4')
     await p.getByText(/Yön koşusu · Sporcunun/).waitFor()

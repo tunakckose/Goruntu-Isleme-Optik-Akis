@@ -28,7 +28,7 @@ class ApiTesti(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(kareler),12)
                 self.assertEqual((kareler[0].width,kareler[0].height),(960,540))
                 self.assertAlmostEqual(kareler[-1].time,11/120,delta=.001)
-        self.assertEqual(list(api.SONUCLAR.iterdir()),[yol])
+        self.assertEqual(set(api.SONUCLAR.iterdir()),{yol,api.SONUCLAR/"tempo.sqlite3"})
 
     async def test_on_kontrol_ve_referans(self):
         yol = api.SONUCLAR/"on.avi"
@@ -139,6 +139,9 @@ class ApiTesti(unittest.IsolatedAsyncioTestCase):
         self.c = httpx.AsyncClient(transport=httpx.ASGITransport(app=api.app),
                                    base_url="http://localhost")
         self.addAsyncCleanup(self.c.aclose)
+        api.oturum.kur(api.SONUCLAR)
+        login = await self.c.post("/api/kurulum",json={"email":"test@example.org","sifre":"yalniz-test-123"})
+        self.assertEqual(login.status_code,200,login.text)
 
     async def test_serbest_arsiv_ve_yedek(self):
         video = api.SONUCLAR/"serbest.avi"
@@ -173,7 +176,8 @@ class ApiTesti(unittest.IsolatedAsyncioTestCase):
     async def test_iptal(self):
         from uuid import uuid4
         islem = uuid4()
-        token = api.ilerleme.basla(islem)
+        anahtar = ((await self.c.get("/api/oturum")).json()["kullanici"]["id"],islem)
+        token = api.ilerleme.basla(anahtar)
         try:
             api.ilerleme.bildir("Takip",2,10)
             yol = "/api/islem/"+str(islem)
@@ -182,7 +186,7 @@ class ApiTesti(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(api.ilerleme.Iptal):
                 api.ilerleme.bildir("Kaydediliyor")
         finally:
-            api.ilerleme.bitir(islem,token)
+            api.ilerleme.bitir(anahtar,token)
         self.assertIsNone((await self.c.get(yol)).json())
 
     async def test_dort_test_ve_dosyalar(self):
@@ -356,4 +360,4 @@ class ApiTesti(unittest.IsolatedAsyncioTestCase):
             r = await self.c.post("/api/analiz/505",files={"video":("a.mp4",b"video")})
         self.assertEqual(r.status_code,422)
         self.assertFalse(api.KILIT.locked())
-        self.assertFalse(list(api.SONUCLAR.iterdir()))
+        self.assertEqual(list(api.SONUCLAR.iterdir()),[api.SONUCLAR/"tempo.sqlite3"])

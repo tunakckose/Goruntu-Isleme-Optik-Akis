@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -7,7 +8,7 @@ try{
   p.setDefaultTimeout(15000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  await p.goto(process.env.TEMPO_URL+'/')
+  await enter(p)
   const video='../Videolar/kameradan uzaklaşan 10m sprint.mp4'
   await p.locator('.drop input').setInputFiles(video)
   await p.getByText('İki kare arasında süre ölç').click()

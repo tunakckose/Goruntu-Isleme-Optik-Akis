@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true})
@@ -6,7 +7,7 @@ try{
   p.setDefaultTimeout(20000)
   const errors=[]
   p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
-  await p.goto(process.env.TEMPO_URL+'/')
+  await enter(p)
   const tests=[['cmj',3,0],['lateral',8,29.24],['kombine',2,15],['shuttle',3,20]]
   for(const [i,[test,count,total]] of tests.entries()){
     await p.locator('.cards button').nth(i+4).click()

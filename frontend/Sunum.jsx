@@ -47,7 +47,7 @@ function Comparison({rows,tests}){
   }):<p>Ortak parkurda en az iki sporcuya ölçüm ata.</p>
 }
 
-export function Tools({trash,toggle,rows,tests}){
+export function Tools({admin,trash,toggle,rows,tests}){
   const [backup,set]=useState('')
   async function save(){
     set('Yedekleniyor…')
@@ -59,7 +59,7 @@ export function Tools({trash,toggle,rows,tests}){
   }
   return <section className="panel tools">
     <div className="row"><button className="link" onClick={toggle}>{trash?'Aktif kayıtlara dön':'Çöp kutusu'}</button>
-      <button className="link" disabled={backup==='Yedekleniyor…'} onClick={save}>Arşivi yedekle</button>
+      {admin&&<button className="link" disabled={backup==='Yedekleniyor…'} onClick={save}>Arşivi yedekle</button>}
       <button className="link" onClick={()=>window.print()}>Yazdır / PDF</button></div>
     {backup&&<p role="status">{backup}</p>}
     {!trash&&<details><summary>Sporcuları karşılaştır</summary>
@@ -67,14 +67,4 @@ export function Tools({trash,toggle,rows,tests}){
       <Comparison rows={rows} tests={tests}/>
     </details>}
   </section>
-}
-
-export function Summary({rows,profiles,tests}){
-  const active=rows.filter(r=>!r.sonraki)
-  const demo=['Deniz','Ege'].map((ad,i)=>({ad,sporcu_id:String(i),test:'sprint',mesafe_m:10,sure:1.92+i*.15,kalite:'Örnek'}))
-  return <details className="tools panel"><summary>{profiles.length} sporcu · {active.length} ölçüm · {active.filter(r=>r.kalite==='Yetersiz').length} yetersiz ölçüm</summary>
-    <p>Son ölçüm · {active.length?course(active[0],tests):'Henüz yok'}</p>
-    <h2>Sunum örneği</h2><p>Bu iki sporcu ve süreleri kurgusaldır. Arşive kaydedilmez.</p>
-    <Comparison rows={demo} tests={tests}/>
-  </details>
 }

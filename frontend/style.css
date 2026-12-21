@@ -275,3 +275,74 @@ dialog .diagram{width:58px;vertical-align:middle;margin-right:12px}
  .history,.panel img,.comparison,.progress{break-inside:avoid}
  details:not([open]){display:none}
 }
+
+/* Giriş ve hesap yönetimi */
+.gate{--ice:#86deff;--muted:#abb9cf;background:radial-gradient(ellipse at 65% 55%,#102440,transparent 60%),#030711;color:#f5f9ff}
+.accessBox{position:relative;isolation:isolate;display:grid;grid-template-columns:55% 45%;min-height:100dvh}
+.accessArt{display:flex;flex-direction:column;justify-content:space-between;padding:clamp(32px,5vw,88px)}
+.accessArt video,.accessArt:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.accessArt:after{content:"";background:linear-gradient(90deg,transparent 48%,#03081466),linear-gradient(#02061188,transparent 27%,transparent 65%,#030711ee)}
+.accessLogo{display:flex;align-items:center;gap:9px;font-size:28px;font-weight:800;letter-spacing:-1px}
+.accessLogo svg{width:45px;filter:brightness(0) invert(1)}
+.accessArt h1{font-size:clamp(36px,4vw,68px);line-height:1.08;margin-top:14px;letter-spacing:-2px}
+.accessArt em{color:var(--ice);font-style:normal}
+.eyebrow{font-size:11px;letter-spacing:2px;font-weight:800;color:var(--green)}
+.gate .eyebrow{color:var(--ice)}
+.motion{position:absolute;bottom:5vw;right:48%;width:40px;height:40px;border-radius:50%;background:#08122699;border:1px solid #ffffff55}
+.motion:hover{background:#20354a}
+.sign{align-self:center;justify-self:center;width:min(88%,460px);margin:32px 0;padding:clamp(24px,3vw,44px);min-width:0;background:#081224ed;border:1px solid #ffffff21;border-radius:24px;box-shadow:0 25px 80px #0004}
+.sign>p{color:var(--muted);line-height:1.6}
+.sign input:not([hidden]){background:#070f1e;border-color:#34445a;outline-color:var(--ice);accent-color:var(--ice)}
+.sign input::placeholder{color:#8f9fb6}
+.sign .primary{background:var(--ice);color:#061322}
+.sign .primary:hover{background:#b2edff}
+.sign .row{justify-content:space-between}
+.sign .link{margin:0;color:var(--ice);font-size:13px}
+.sign .demoButton{color:white;border-color:#41536b}
+.sign .demoButton:hover{background:#192c45}
+.sign .quality{color:#16283b;background:#deefff;overflow-wrap:anywhere}
+.sign h1{margin:12px 0;font-size:30px;line-height:1.2}
+.sign>small{display:block;color:var(--muted);margin-top:16px}
+.sign .formStack{margin-top:26px}
+.formStack{display:grid;gap:16px}
+.formStack label,.formStack .confirm,.formStack .notice{margin:0}
+.formStack .row{flex-wrap:wrap}
+.secret{display:block;position:relative}
+.secret input:not([hidden]){padding-right:45px}
+.secret button{position:absolute;right:0;bottom:0;height:100%;width:44px;color:var(--muted)}
+.demoButton{border:1px solid #aacfc1;color:var(--green);border-radius:10px;padding:13px}
+.demoButton:hover{background:#edf8f2}
+.demoStrip{padding:12px 18px;border-radius:12px;background:#fff3d8;color:#724609;margin-bottom:24px}
+.account{position:relative}
+.account summary{color:var(--green);font-weight:800;cursor:pointer;font-size:13px;gap:6px}
+.account>div{position:absolute;right:0;top:calc(100% + 14px);width:230px;z-index:25;box-shadow:0 10px 40px #0d302526;overflow-wrap:anywhere}
+.account button{margin-top:18px}
+.people{grid-template-columns:1fr 1.3fr;align-items:start}
+.people article{padding:16px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.people article details{margin-top:10px}
+.people .formStack{padding-top:10px}
+.homeStats,.homeGrid{display:grid;gap:18px;margin:20px 0}
+.homeStats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.homeStats strong{font-size:34px}
+.homeGrid{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start}
+.homeGrid h2,.homeStats h2{margin:0 0 12px}
+.homeRecord{width:100%;text-align:left;padding:16px 0;border-top:1px solid var(--border);gap:9px}
+.homeRecord span{flex:1;overflow-wrap:anywhere}
+.homeRecord small{display:block;color:var(--muted);font-weight:500;margin-top:6px}
+.homeRecord b{white-space:nowrap;color:var(--green)}
+.homeRecord:hover,.account button:hover{color:var(--green)}
+.primary.begin{width:auto;padding:12px 17px;margin:0}
+.head nav{gap:16px}
+@media(max-width:1020px){.head{flex-wrap:wrap;height:auto;padding-top:10px}.head nav{order:3;width:100%;height:48px;justify-content:center}.head nav button{flex:1}.homeGrid,.people{grid-template-columns:1fr}}
+@media(max-width:760px){
+ .accessBox{grid-template-columns:100%;grid-template-rows:clamp(210px,33dvh,340px) auto}
+ .accessArt{padding:18px 6%}.accessTitle{display:none}
+ .accessArt video{height:clamp(260px,42dvh,429px);object-position:47% center}
+ .accessArt:after{background:linear-gradient(#02061188,transparent 15%,transparent 28%,#071020 42%)}
+ .motion{top:18px;right:6%;bottom:auto}.sign{width:min(94%,460px);margin:-18px 0 20px;position:relative;align-self:start}
+ .sign{padding:28px 7%}.sign h1{font-size:25px}.formStack{gap:14px}.accessLogo{font-size:22px}
+ .homeStats{gap:10px;grid-template-columns:1fr 1fr}.homeStats h2{font-size:13px}
+ .homeStats strong{font-size:25px}.head nav{gap:4px}.head nav button{white-space:nowrap}
+ .primary.begin{font-size:12px;padding:11px}.title{flex-wrap:wrap}
+}
+@media(max-width:540px){.head .status{font-size:0;padding:4px;gap:0}.head nav .lucide{display:none}.head .brand{font-size:19px}.head nav button{padding-inline:0;font-size:11px}.account summary{font-size:12px}}

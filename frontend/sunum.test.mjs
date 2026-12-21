@@ -1,3 +1,4 @@
+import {enter} from './login.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -8,7 +9,7 @@ try{
   const errors=[]
   p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   p.on('dialog',d=>d.accept())
-  await p.goto(process.env.TEMPO_URL+'/')
+  await enter(p)
   await p.locator('.cards button').last().click()
   await p.locator('input[type=file][hidden]').setInputFiles('../Videolar/cmj 2.mp4')
   await p.locator('.markEvents button.primary').click()
